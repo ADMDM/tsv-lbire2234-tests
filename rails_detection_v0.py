@@ -1,0 +1,3 @@
+'''
+Dans le fichier rails_detection, il y a ...
+'''
