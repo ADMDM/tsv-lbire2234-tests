@@ -1,0 +1,14 @@
+L'organisation des fichiers est la suivante :
+YOLO26/
+├── train/
+│   ├── images/ (les photos d'entraînement)
+│   └── labels/ (les fichiers .txt correspondants)
+│   └── labels.cache/ 
+└── valid/
+│   ├── images/ (les photos de validation)
+│   └── labels/
+│   └── labels.cache/ 
+└── test/
+│   ├── images/ (les photos de test)
+│   └── labels/
+└── data.yalm/
