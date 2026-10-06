@@ -1,0 +1,62 @@
+from ultralytics import YOLO
+import numpy as np
+
+# --------------------------------------------------
+### ENTRAINEMENT & PERFORMANCE
+# --------------------------------------------------
+# Load a model
+model = YOLO("yolo26n-sem.yaml")  # build a new model from YAML
+model = YOLO("yolo26n-sem.pt")  # load a pretrained model (recommended for training)
+model = YOLO("yolo26n-sem.yaml").load("yolo26n-sem.pt")  # build from YAML and transfer weights
+
+# Train the model
+results = model.train(data="data.yaml", epochs=30, imgsz=640)
+
+# Evaluate the model's performance on the validation set
+metrics = model.val()
+
+# Perform object detection on an image
+results = model("test.png", conf=0.6)  # Predict on an image with a 60% confidence threshold
+results[0].show()  # Display results
+
+# --------------------------------------------------
+### VECTEUR DE BASE DE VOIE FERREE
+# --------------------------------------------------
+# 1. Extraction de la matrice 2D
+# squeeze() élimine les dimensions unitaires éventuelles (1, H, W) -> (H, W)
+masque_matrice = results[0].semantic_mask.data.squeeze().cpu().numpy()
+
+# 2. Définition de la classe du rail
+# Si le rail est étiqueté 1 (adapter si np.unique a retourné un autre entier)
+id_rail = 1
+masque_rail = (masque_matrice == id_rail).astype(np.uint8)
+
+# 3. Choix de la ligne de base transversale (proche du bas de l'image, ex: à 85% de la hauteur)
+hauteur, largeur = masque_rail.shape
+y_base = int(hauteur * 0.85)
+
+# 4. Identification des coordonnées X du rail sur cette ligne horizontale
+indices_x = np.where(masque_rail[y_base, :] > 0)[0]
+
+if len(indices_x) > 0:
+    x_gauche = int(np.min(indices_x))
+    x_droit = int(np.max(indices_x))
+
+    point_gauche = (x_gauche, y_base)
+    point_droit = (x_droit, y_base)
+
+    # Vecteur horizontal représentant la base de voie (dx, dy)
+    vecteur_base = (x_droit - x_gauche, 0)
+    point_central = (int((x_gauche + x_droit) / 2), y_base)
+    ecartement_px = x_droit - x_gauche
+
+    print(f"Base ancrée à y={y_base} :")
+    print(f" - Point rail gauche : {point_gauche}")
+    print(f" - Point rail droit  : {point_droit}")
+    print(f" - Point central      : {point_central}")
+    print(f" - Écartement        : {ecartement_px} pixels")
+    print(f" - Vecteur directeur : {vecteur_base}")
+else:
+    print(
+        f"Aucun pixel de rail détecté sur la ligne horizontale y={y_base}."
+    )
