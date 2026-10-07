@@ -1,3 +1,6 @@
+Avant de faire tourner le code -> installer ultralytics 
+https://docs.ultralytics.com/quickstart
+
 L'organisation des fichiers est la suivante :
 YOLO26/
 ├── train/
