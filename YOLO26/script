@@ -1,9 +1,12 @@
+# Librairies
 from ultralytics import YOLO
 import numpy as np
+import cv2
 
 # --------------------------------------------------
 ### ENTRAINEMENT & PERFORMANCE
 # --------------------------------------------------
+
 # Load a model
 model = YOLO("yolo26n-sem.yaml")  # build a new model from YAML
 model = YOLO("yolo26n-sem.pt")  # load a pretrained model (recommended for training)
@@ -22,41 +25,87 @@ results[0].show()  # Display results
 # --------------------------------------------------
 ### VECTEUR DE BASE DE VOIE FERREE
 # --------------------------------------------------
-# 1. Extraction de la matrice 2D
-# squeeze() élimine les dimensions unitaires éventuelles (1, H, W) -> (H, W)
+
+# 1. Extraction et binarisation du masque sémantique
 masque_matrice = results[0].semantic_mask.data.squeeze().cpu().numpy()
+masque_rail = (masque_matrice == 1).astype(np.uint8)
 
-# 2. Définition de la classe du rail
-# Si le rail est étiqueté 1 (adapter si np.unique a retourné un autre entier)
-id_rail = 1
-masque_rail = (masque_matrice == id_rail).astype(np.uint8)
+# 2. Filtrage pour isoler la composante connexe principale (voie ego)
+nb_labels, labels, stats, _ = cv2.connectedComponentsWithStats(masque_rail)
+if nb_labels > 1:
+    id_principale = 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA])
+    masque_propre = (labels == id_principale).astype(np.uint8)
+else:
+    masque_propre = masque_rail
 
-# 3. Choix de la ligne de base transversale (proche du bas de l'image, ex: à 85% de la hauteur)
-hauteur, largeur = masque_rail.shape
-y_base = int(hauteur * 0.85)
 
-# 4. Identification des coordonnées X du rail sur cette ligne horizontale
-indices_x = np.where(masque_rail[y_base, :] > 0)[0]
+# 3. Fonction pour calculer le centre horizontal à une ordonnée y donnée
+def obtenir_centre_a_hauteur(masque, y):
+    indices_x = np.where(masque[y, :] > 0)[0]
+    if len(indices_x) > 0:
+        x_min, x_max = int(np.min(indices_x)), int(np.max(indices_x))
+        x_centre = int((x_min + x_max) / 2)
+        largeur = x_max - x_min
+        return (x_centre, y), largeur
+    return None, 0
 
-if len(indices_x) > 0:
-    x_gauche = int(np.min(indices_x))
-    x_droit = int(np.max(indices_x))
 
-    point_gauche = (x_gauche, y_base)
-    point_droit = (x_droit, y_base)
+# 4. Choix des deux hauteurs (y_proche > y_lointain en coordonnées image)
+y_proche = 500  # Point proche de la motrice (base)
+y_lointain = 320  # Point éloigné dans la perspective
 
-    # Vecteur horizontal représentant la base de voie (dx, dy)
-    vecteur_base = (x_droit - x_gauche, 0)
-    point_central = (int((x_gauche + x_droit) / 2), y_base)
-    ecartement_px = x_droit - x_gauche
+point_proche, largeur_proche = obtenir_centre_a_hauteur(masque_propre, y_proche)
+point_lointain, largeur_lointain = obtenir_centre_a_hauteur(
+    masque_propre, y_lointain
+)
 
-    print(f"Base ancrée à y={y_base} :")
-    print(f" - Point rail gauche : {point_gauche}")
-    print(f" - Point rail droit  : {point_droit}")
-    print(f" - Point central      : {point_central}")
-    print(f" - Écartement        : {ecartement_px} pixels")
-    print(f" - Vecteur directeur : {vecteur_base}")
+if point_proche and point_lointain:
+    # 5. Calcul du vecteur directeur (P_proche -> P_lointain)
+    dx = point_lointain[0] - point_proche[0]
+    dy = point_lointain[1] - point_proche[1]
+    norme = np.hypot(dx, dy)
+
+    vecteur_directeur = (dx, dy)
+    vecteur_unitaire = (dx / norme, dy / norme)
+
+    # Angle en degrés par rapport à la verticale (0° = tout droit)
+    angle_deg = np.degrees(np.arctan2(dx, -dy))
+
+    print(
+        f"Point proche (base) : {point_proche} | Largeur : {largeur_proche} px"
+    )
+    print(
+        f"Point lointain       : {point_lointain} | Largeur : {largeur_lointain} px"
+    )
+    print(f"Vecteur trajectoire  : {vecteur_directeur}")
+    print(f"Vecteur unitaire     : {vecteur_unitaire}")
+    print(f"Déviation de voie    : {angle_deg:.2f}°")
+
+    # 6. Tracé visuel sur l'image
+    img_visu = results[0].plot()
+
+    # Base transversale (bleu)
+    cv2.line(
+        img_visu,
+        (point_proche[0] - largeur_proche // 2, y_proche),
+        (point_proche[0] + largeur_proche // 2, y_proche),
+        (255, 0, 0),
+        2,
+    )
+
+    # Les deux centres (jaune)
+    cv2.circle(img_visu, point_proche, 5, (0, 255, 255), -1)
+    cv2.circle(img_visu, point_lointain, 5, (0, 255, 255), -1)
+
+    # Axe longitudinal de la trajectoire (flèche rouge)
+    cv2.arrowedLine(
+        img_visu, point_proche, point_lointain, (0, 0, 255), 3, tipLength=0.1
+    )
+
+    cv2.imshow("Axe et vecteur de voie", img_visu)
+    cv2.waitKey(0)
+    cv2.destroyAllWindows()
 else:
     print(
-        f"Aucun pixel de rail détecté sur la ligne horizontale y={y_base}."
+        "Erreur : le masque n'est pas continu aux ordonnées y sélectionnées."
     )
