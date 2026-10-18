@@ -1,0 +1,202 @@
+import os
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+
+# =============================================================================
+# 1. PARAMÈTRES PHYSIQUES ET GÉOMÉTRIQUES
+# =============================================================================
+
+# Paramètres de la voie
+ECARTEMENT_RAILS_M = 1.435  # Largeur standard entre les rails (m)
+DISTANCE_MAX_Z = 30.0       # Distance max de détection (m) 
+NB_POINTS_IGNORE = 3        # Les 3 premiers points en bas de l'image sont ignorés (capot du train)
+
+# Calibration de la caméra 
+FOCALE = 1920.0             # Focale estimée en pixels (image 1920x1080)
+CX_REEL = 1105.0            # Point de fuite horizontal calibré (corrige la "courbure fantôme")
+CY_REEL = 540.0             # Centre optique vertical
+
+# Profil du gabarit UIC 
+PROFIL_HEXAGONE = np.array([
+    [ 1.5, 0.0],  # Point bas droit
+    [ 1.5, 2.2],  # Point milieu droit 
+    [ 0.8, 3.2],  # Point haut droit 
+    [-0.8, 3.2],  # Point haut gauche 
+    [-1.5, 2.2],  # Point milieu gauche
+    [-1.5, 0.0]   # Point bas gauche
+])
+
+# =============================================================================
+# 2. FONCTION DE CHARGEMENT ET FILTRAGE DES DONNÉES EN ENTRÉE
+# =============================================================================
+
+def charger_donnees_image(chemin_csv, seconde_cible):
+    """
+    Charge le CSV produit par le modèle YOLO/RailSem et extrait les points (lissés) d'une seconde précise.
+    """
+    if not os.path.exists(chemin_csv):
+        print(f"[ERREUR] Fichier introuvable : {chemin_csv}")
+        return None
+
+    # Lecture complète du fichier CSV
+    df = pd.read_csv(chemin_csv)
+    
+    # Filtrage pour ne garder que l'image correspondant à la seconde demandée
+    df_sec = df[df["second"] == seconde_cible].copy()
+    
+    if len(df_sec) == 0:
+        print(f"[INFO] Aucune donnée pour la seconde {seconde_cible}.")
+        return None
+
+    # On trie les points du bas de l'image vers le haut (y_px décroissant)
+    # et on ignore les détections où la largeur est absurde (w < 5 pixels)
+    df_tri = df_sec.sort_values("y_px", ascending=False).query("width_smoothed_px > 5.0")
+    
+    if len(df_tri) < (NB_POINTS_IGNORE + 3):
+        return None # Pas assez de points pour tracer une courbe 3D
+
+    return df_tri
+
+# =============================================================================
+# 3. MOTEUR GÉOMÉTRIQUE : PROJECTION 3D ET REPÈRE DE FRENET
+# =============================================================================
+
+def calculer_gabarit_3d(df_image):
+    """
+    Transforme les pixels 2D en coordonnées 3D (X, Y, Z), calcule le repère 
+    mobile (Frenet, T-N-B) et prolonge le gabarit hexagonal.
+    """
+    # 1. Extraction des pixels lissés issus du modèle YOLO
+    u_px = df_image["center_x_smoothed_px"].values
+    v_px = df_image["y_px"].values
+    w_px = df_image["width_smoothed_px"].values
+
+    # 2. RÉTRO-PROJECTION 3D (Formule du sténopé)
+    # Z (Profondeur) = Focale * (Taille réelle de l'objet) / (Taille apparente en pixels)
+    Z_brut = (FOCALE * ECARTEMENT_RAILS_M) / w_px
+    
+    # X (Latéral) = Décalage du pixel par rapport au centre optique, proportionnel à Z
+    X_brut = ((u_px - CX_REEL) * Z_brut) / FOCALE
+    
+    # Y (Hauteur) : On FORCE la voie à être parfaitement plate (Y = 0).
+    # C'est un garde-fou indispensable : l'IA fait des erreurs de quelques pixels
+    # en hauteur, ce qui créerait des "montagnes russes" virtuellement.
+    Y_brut = np.zeros_like(Z_brut) 
+
+    # On masque les points trop lointains (bruit) ou trop proches de la caméra
+    masque = (Z_brut <= DISTANCE_MAX_Z) & (Z_brut > 0.5)
+    pts_axe = np.column_stack([X_brut[masque], Y_brut[masque], Z_brut[masque]])[NB_POINTS_IGNORE:]
+    N = len(pts_axe)
+    
+    if N < 2:
+        return None, None
+
+    # 3. CALCUL DU REPÈRE DE FRENET LOCAL
+    # Vecteur Tangent (T) : Direction vers laquelle la voie pointe
+    tangentes = np.gradient(pts_axe, axis=0)
+    normes = np.linalg.norm(tangentes, axis=1, keepdims=True)
+    T_vecs = tangentes / np.maximum(normes, 1e-6) # Division sécurisée
+    T_vecs[0] = T_vecs[1] # Sécurisation du tout premier point
+    
+    # Vecteur Vertical global terrestre
+    up_world = np.array([0.0, 1.0, 0.0])
+    
+    # Listes pour stocker les 6 arêtes 3D du gabarit
+    aretes = [[] for _ in range(len(PROFIL_HEXAGONE))]
+
+    # 4. EXTRUSION DU VOLUME
+    for i in range(N):
+        C = pts_axe[i]      # Centre de la voie à cette étape
+        T = T_vecs[i]       # Direction de la voie
+        if T[2] < 0:        # Force la tangente à pointer "vers l'avant"
+            T = -T
+            
+        # Vecteur Normal Latéral (B) : Perpendiculaire à T et au sol
+        B = np.cross(T, up_world)
+        norme_B = np.linalg.norm(B)
+        B = np.array([1.0, 0.0, 0.0]) if norme_B < 1e-6 else B / norme_B
+        
+        # Vecteur Vertical Local (V) : Perpendiculaire à la traverse (B) et la tangente (T)
+        V = np.cross(B, T)
+        V = V / np.linalg.norm(V)
+
+        # On place chaque sommet du profil hexagonal dans l'espace 3D
+        for k, (u_loc, v_loc) in enumerate(PROFIL_HEXAGONE):
+            point_3d = C + (u_loc * B) + (v_loc * V)
+            aretes[k].append(point_3d)
+
+    return pts_axe, [np.array(a) for a in aretes]
+
+# =============================================================================
+# 4. FONCTION DE VISUALISATION INTERACTIVE (PLOTLY)
+# =============================================================================
+
+def afficher_vision_3d(pts_axe, aretes, titre="Gabarit Ferroviaire 3D"):
+    """
+    Génère une interface 3D rotative et zoomable pour inspecter le volume.
+    """
+    fig = go.Figure()
+    N = len(pts_axe)
+
+    # 1. Tracé de l'axe central (la courbe issue de l'IA) en pointillés jaunes
+    fig.add_trace(go.Scatter3d(
+        x=pts_axe[:, 0], y=pts_axe[:, 2], z=pts_axe[:, 1], # Y et Z inversés pour Plotly
+        mode='lines', line=dict(color='yellow', width=5, dash='dash'), name='Axe IA'
+    ))
+
+    # 2. Tracé des arêtes longitudinales (Les "murs" du tunnel) en bleu fluo
+    for k in range(len(PROFIL_HEXAGONE)):
+        fig.add_trace(go.Scatter3d(
+            x=aretes[k][:, 0], y=aretes[k][:, 2], z=aretes[k][:, 1],
+            mode='lines', line=dict(color='#00FFFF', width=3), 
+            showlegend=(k == 0), name='Gabarit UIC'
+        ))
+
+    # 3. Tracé des anneaux transversaux (Structure filaire) pour mieux percevoir la 3D
+    for idx in range(0, N, max(1, N // 10)): # Dessine environ 10 anneaux répartis
+        cadre = [aretes[k][idx] for k in range(len(PROFIL_HEXAGONE))]
+        cadre.append(cadre[0]) # Ferme la boucle du polygone
+        cadre = np.array(cadre)
+        fig.add_trace(go.Scatter3d(
+            x=cadre[:, 0], y=cadre[:, 2], z=cadre[:, 1],
+            mode='lines', line=dict(color='magenta', width=1.5), 
+            showlegend=False, hoverinfo='skip'
+        ))
+
+    # Mise en page (Environnement sombre, aspect ratio équilibré)
+    fig.update_layout(
+        title=titre,
+        paper_bgcolor='black',
+        scene=dict(
+            xaxis=dict(backgroundcolor='black', color='white', gridcolor='#333333', title='X : Latéral (m)'),
+            yaxis=dict(backgroundcolor='black', color='white', gridcolor='#333333', title='Z : Avancement (m)'),
+            zaxis=dict(backgroundcolor='black', color='white', gridcolor='#333333', title='Y : Hauteur (m)'),
+            aspectmode='data' # Préserve les échelles réelles (1m en X = 1m en Z)
+        )
+    )
+    fig.show()
+
+# =============================================================================
+# 5. BLOC D'EXÉCUTION PRINCIPAL
+# =============================================================================
+if __name__ == "__main__":
+    
+    # 1. Définition du fichier à auditer
+    FICHIER_EXPORT = "gabarit/axe_brut_et_lisse_par_seconde.csv"
+    SECONDE_A_TESTER = 12 # Remplacez par n'importe quelle seconde présente dans le CSV
+    
+    print(f"--- DÉMARRAGE DE L'AUDIT 3D (Seconde : {SECONDE_A_TESTER}) ---")
+    
+    # 2. Chargement des données
+    donnees_ia = charger_donnees_image(FICHIER_EXPORT, SECONDE_A_TESTER)
+    
+    if donnees_ia is not None:
+        # 3. Calcul de la 3D
+        axe, aretes_3d = calculer_gabarit_3d(donnees_ia)
+        
+        if axe is not None:
+            # 4. Affichage du résultat
+            afficher_vision_3d(axe, aretes_3d, titre=f"Validation Gabarit - Frame {SECONDE_A_TESTER}")
+        else:
+            print("Échec : Impossible de générer la 3D (points invalides ou trop éloignés).")
