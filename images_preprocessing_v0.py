@@ -1,3 +1,0 @@
-'''
-Dans le fichier images_preprocessing, il y a ...
-'''
