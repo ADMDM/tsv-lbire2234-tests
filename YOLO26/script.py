@@ -19,7 +19,7 @@ print(f"Inférence exécutée sur : {device_choisi}")
 model = YOLO("runs/semantic/train/weights/best.pt")
 
 # Fichier vidéo source et nombre de frames souhaité
-video_entree = "03383_Vides of track 1_MOV_0071_20170102ok.AVI"
+video_entree = "03383_Vides of track 1_MOV_0071_20170102ok.AVI" # Lien relatif de la vidéo source
 nb_frames_voulues = 50  # <-- Indiquez ici le nombre total d'images à extraire
 
 # Fichiers et dossiers de sortie
