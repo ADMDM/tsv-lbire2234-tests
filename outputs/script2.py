@@ -1,13 +1,186 @@
 import os
+import argparse
+import unicodedata
 import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
 # =============================================================================
+# 0. COMMAND-LINE PARAMETERS (track gauge, vehicle profile, risk zones)
+# =============================================================================
+# Examples:
+#   python script2.py --parts 2 3 --rail-gauge 1067 --vehicle-width 3.048 --vehicle-height 3.962
+#   python script2.py --parts 2 3 --country "Afrique du Sud"
+#   python script2.py --parts 2 3 --country Kenya --network SGR
+#   python script2.py --list-standards
+# Priority of values: explicit option > standards CSV (--country) > default.
+# The defaults reproduce the original hexagon: 3.0 m wide, 3.2 m high,
+# shoulders at 2.2 m, flat roof 1.6 m wide, standard gauge 1435 mm.
+DEFAULT_RAIL_GAUGE_MM = 1435.0
+DEFAULT_VEHICLE_WIDTH_M = 3.0
+DEFAULT_VEHICLE_HEIGHT_M = 3.2
+DEFAULT_SHOULDER_RATIO = 2.2 / 3.2  # shoulder height / vehicle height
+DEFAULT_ROOF_RATIO = 1.6 / 3.0      # roof width / vehicle width
+DEFAULT_STANDARDS_CSV = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), os.pardir, "standards_ferroviaires_afrique.csv"))
+
+def _normalise(text):
+    """Lower case without accents, so that 'Algérie' matches 'Algerie'."""
+    text = unicodedata.normalize("NFKD", str(text))
+    return "".join(c for c in text if not unicodedata.combining(c)).lower().strip()
+
+def load_railway_standard(csv_path, country, network=None):
+    """Return the row of the standards CSV for `country` (and `network` if several lines exist)."""
+    if not os.path.exists(csv_path):
+        raise ValueError(f"standards CSV not found: {csv_path}")
+    table = pd.read_csv(csv_path)
+    rows = table[table["pays"].map(_normalise) == _normalise(country)]
+    if rows.empty:
+        raise ValueError(f"country '{country}' not found in {os.path.basename(csv_path)}. "
+                         f"Available: {', '.join(sorted(table['pays'].unique()))}")
+    if network:
+        rows = rows[rows["reseau_ou_ligne"].map(_normalise).str.contains(_normalise(network), regex=False)]
+        if rows.empty:
+            raise ValueError(f"no network matching '{network}' for {country}. "
+                             f"Use --list-standards to see the available networks.")
+    if len(rows) > 1:
+        choices = " | ".join(rows["reseau_ou_ligne"])
+        raise ValueError(f"{country} has several networks, pick one with --network "
+                         f"(any part of the name): {choices}")
+    return rows.iloc[0]
+
+def parse_cli_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="3D railway clearance profile (gabarit) built around the detected track axis.")
+    parser.add_argument("--country", metavar="NAME",
+                        help="Take the track gauge and the vehicle width/height from the standards CSV "
+                             "for this country (column 'pays', accents optional), e.g. \"Afrique du Sud\". "
+                             "Explicit --rail-gauge / --vehicle-* options still take priority.")
+    parser.add_argument("--network", metavar="TEXT",
+                        help="Part of the network/line name (column 'reseau_ou_ligne') when the country "
+                             "has several, e.g. SGR.")
+    parser.add_argument("--standards-csv", default=DEFAULT_STANDARDS_CSV, metavar="PATH",
+                        help="Standards CSV to read (default: standards_ferroviaires_afrique.csv "
+                             "at the repository root).")
+    parser.add_argument("--list-standards", action="store_true",
+                        help="Print the countries and networks available in the standards CSV and exit.")
+    parser.add_argument("--rail-gauge", type=float, default=None, metavar="MM",
+                        help="Track gauge in mm, i.e. the distance between the rails "
+                             f"(default: {DEFAULT_RAIL_GAUGE_MM:g} standard gauge; e.g. 1067 Cape gauge, "
+                             "1000 metre gauge). Used to convert pixels into metres.")
+    parser.add_argument("--vehicle-width", type=float, default=None, metavar="M",
+                        help=f"Maximum vehicle width in m (default: {DEFAULT_VEHICLE_WIDTH_M:g}).")
+    parser.add_argument("--vehicle-height", type=float, default=None, metavar="M",
+                        help=f"Maximum vehicle height above the rail in m (default: {DEFAULT_VEHICLE_HEIGHT_M:g}).")
+    parser.add_argument("--shoulder-height", type=float, default=None, metavar="M",
+                        help="Height where the vertical sides end and the roof slope starts, in m "
+                             "(default: 2.2/3.2 of the vehicle height).")
+    parser.add_argument("--roof-width", type=float, default=None, metavar="M",
+                        help="Width of the flat roof in m (default: 1.6/3.0 of the vehicle width).")
+    parser.add_argument("--zone-margins", type=float, nargs=2, default=[0.5, 1.5],
+                        metavar=("DANGER", "WARNING"),
+                        help="Margins in m added around the vehicle profile for the danger and "
+                             "warning zones (default: 0.5 1.5).")
+    parser.add_argument("--parts", type=int, nargs="+", choices=[1, 2, 3, 4], default=[1, 2, 3, 4],
+                        help="Parts of this file to run (default: all). 1 = single CSV + odometry, "
+                             "2 = fusion of the two methods, 3 = fusion over 10 seconds, "
+                             "4 = obstacle intrusion on test images.")
+    args = parser.parse_args(argv)
+
+    if args.list_standards:
+        if not os.path.exists(args.standards_csv):
+            parser.error(f"standards CSV not found: {args.standards_csv}")
+        table = pd.read_csv(args.standards_csv)
+        columns = ["pays", "reseau_ou_ligne", "ecartement_mm", "gabarit_largeur_max_mm",
+                   "gabarit_hauteur_max_mm", "fiabilite"]
+        print(table[columns].to_string(index=False, na_rep="-"))
+        parser.exit()
+
+    # Standards CSV row for --country (None if not requested)
+    args.standard = None
+    if args.country:
+        try:
+            args.standard = load_railway_standard(args.standards_csv, args.country, args.network)
+        except ValueError as err:
+            parser.error(str(err))
+    elif args.network:
+        parser.error("--network only makes sense together with --country.")
+
+    # Resolve each value: explicit option > CSV > default, and remember where it came from
+    args.value_sources = {}
+    for attr, column, scale, default in [
+        ("rail_gauge", "ecartement_mm", 1.0, DEFAULT_RAIL_GAUGE_MM),
+        ("vehicle_width", "gabarit_largeur_max_mm", 1e-3, DEFAULT_VEHICLE_WIDTH_M),
+        ("vehicle_height", "gabarit_hauteur_max_mm", 1e-3, DEFAULT_VEHICLE_HEIGHT_M),
+    ]:
+        if getattr(args, attr) is not None:
+            args.value_sources[attr] = "command line"
+        elif args.standard is not None and pd.notna(args.standard[column]):
+            setattr(args, attr, float(args.standard[column]) * scale)
+            args.value_sources[attr] = "standards CSV"
+        else:
+            setattr(args, attr, default)
+            args.value_sources[attr] = ("default (missing in standards CSV)"
+                                        if args.standard is not None else "default")
+
+    if args.shoulder_height is None:
+        args.shoulder_height = args.vehicle_height * DEFAULT_SHOULDER_RATIO
+    if args.roof_width is None:
+        args.roof_width = args.vehicle_width * DEFAULT_ROOF_RATIO
+
+    if not 300 <= args.rail_gauge <= 2000:
+        parser.error(f"--rail-gauge is in millimetres (got {args.rail_gauge}); e.g. 1435, 1067 or 1000.")
+    if args.vehicle_width <= 0 or args.vehicle_height <= 0:
+        parser.error("--vehicle-width and --vehicle-height must be positive.")
+    if not 0 < args.shoulder_height <= args.vehicle_height:
+        parser.error("--shoulder-height must be between 0 and --vehicle-height.")
+    if not 0 < args.roof_width <= args.vehicle_width:
+        parser.error("--roof-width must be between 0 and --vehicle-width.")
+    if min(args.zone_margins) < 0:
+        parser.error("--zone-margins must be positive or zero.")
+    return args
+
+def build_vehicle_profile(width, height, shoulder_height, roof_width):
+    """Hexagonal cross-section (u = lateral X, v = height Y, in m), from bottom right, clockwise."""
+    half_w, half_roof = width / 2.0, roof_width / 2.0
+    return np.array([
+        [ half_w,    0.0],              # bottom right (rail level)
+        [ half_w,    shoulder_height],  # right shoulder
+        [ half_roof, height],           # right roof corner
+        [-half_roof, height],           # left roof corner
+        [-half_w,    shoulder_height],  # left shoulder
+        [-half_w,    0.0],              # bottom left (rail level)
+    ])
+
+# Command-line values when the file is run; defaults when it is imported as a module.
+CLI_ARGS = parse_cli_args(None if __name__ == "__main__" else [])
+RAIL_GAUGE_M = CLI_ARGS.rail_gauge / 1000.0
+VEHICLE_PROFILE = build_vehicle_profile(CLI_ARGS.vehicle_width, CLI_ARGS.vehicle_height,
+                                        CLI_ARGS.shoulder_height, CLI_ARGS.roof_width)
+if __name__ == "__main__":
+    _src = CLI_ARGS.value_sources
+    if CLI_ARGS.standard is not None:
+        _std = CLI_ARGS.standard
+        print(f"[STANDARD] {_std['pays']} - {_std['reseau_ou_ligne']} | reliability: {_std['fiabilite']}")
+        print(f"[STANDARD] gauge source: {_std['source_ecartement']}")
+        if pd.notna(_std["source_gabarit"]):
+            print(f"[STANDARD] loading gauge source: {_std['source_gabarit']}")
+        for _attr in ("vehicle_width", "vehicle_height"):
+            if _src[_attr].startswith("default (missing"):
+                print(f"[WARNING] No {_attr.replace('_', ' ')} in the standards CSV for this network: "
+                      f"using the default value.")
+    print(f"[PARAMS] Track gauge: {CLI_ARGS.rail_gauge:.0f} mm ({_src['rail_gauge']})")
+    print(f"[PARAMS] Vehicle profile: {CLI_ARGS.vehicle_width:.3f} m wide ({_src['vehicle_width']}) x "
+          f"{CLI_ARGS.vehicle_height:.3f} m high ({_src['vehicle_height']}), "
+          f"shoulder {CLI_ARGS.shoulder_height:.3f} m, roof {CLI_ARGS.roof_width:.3f} m")
+    print(f"[PARAMS] Zone margins: {CLI_ARGS.zone_margins[0]:g} m / {CLI_ARGS.zone_margins[1]:g} m | "
+          f"parts: {CLI_ARGS.parts}")
+
+# =============================================================================
 # 1. PARAMÈTRES GÉOMÉTRIQUES, CAMÉRA ET ODOMÉTRIE
 # =============================================================================
-ECARTEMENT_RAILS_M = 1.435  # Standard UIC
+ECARTEMENT_RAILS_M = RAIL_GAUGE_M  # --rail-gauge (default 1435 mm, UIC standard gauge)
 DISTANCE_MAX_Z = 60.0       # Portée maximale d'affichage (mètres)
 NB_POINTS_IGNORE = 3        # Évite le bruit au ras du pare-brise
 
@@ -17,15 +190,9 @@ INTERVALLE_TEMPS_S = 1.0
 VITESSE_M_S = VITESSE_KM_H / 3.6
 DELTA_S_PAR_FRAME = VITESSE_M_S * INTERVALLE_TEMPS_S  # ~22.22 m
 
-# Profil transversal hexagonal standardisé (u = latéral X, v = vertical Y en mètres)
-PROFIL_HEXAGONE = np.array([
-    [ 1.5, 0.0],  # Bas droit
-    [ 1.5, 2.2],  # Épaulement droit
-    [ 0.8, 3.2],  # Toit droit (dégagement caténaire)
-    [-0.8, 3.2],  # Toit gauche
-    [-1.5, 2.2],  # Épaulement gauche
-    [-1.5, 0.0]   # Bas gauche
-])
+# Profil transversal hexagonal (u = latéral X, v = vertical Y en mètres)
+# Set from the command line: --vehicle-width, --vehicle-height, --shoulder-height, --roof-width
+PROFIL_HEXAGONE = VEHICLE_PROFILE.copy()
 
 # =============================================================================
 # 2. CHARGEMENT ET NORMALISATION DES CSV MULTI-FORMATS
@@ -339,7 +506,7 @@ def tracer_suivi_continu_odometrique(nom_fichier_csv, max_frames=None, profil_2d
 # =============================================================================
 # 6. EXÉCUTION
 # =============================================================================
-if __name__ == "__main__":
+if __name__ == "__main__" and 1 in CLI_ARGS.parts:
     # --- Cas 1 : Ouvrir chaque CSV dans son propre graphique 3D ---
     afficher_graphe_csv("coordonnees_trajectoire_rails.csv")
     afficher_graphe_csv("coordonnees_trajectoire_rails (1).csv")
@@ -358,19 +525,57 @@ import plotly.graph_objects as go
 # =============================================================================
 # 1. PARAMÈTRES GÉOMÉTRIQUES ET PROFILS
 # =============================================================================
-ECARTEMENT_RAILS_M = 1.435  # UIC
+ECARTEMENT_RAILS_M = RAIL_GAUGE_M  # --rail-gauge (default 1435 mm)
 DISTANCE_MAX_Z = 55.0
 NB_POINTS_IGNORE = 3
 
 # Profil transversal hexagonal ferroviaire (u = largeur X, v = hauteur Y)
-PROFIL_HEXAGONE = np.array([
-    [ 1.5, 0.0],  # Bas droit
-    [ 1.5, 2.2],  # Épaulement droit
-    [ 0.8, 3.2],  # Toit droit
-    [-0.8, 3.2],  # Toit gauche
-    [-1.5, 2.2],  # Épaulement gauche
-    [-1.5, 0.0]   # Bas gauche
-])
+# Set from the command line: --vehicle-width, --vehicle-height, --shoulder-height, --roof-width
+PROFIL_HEXAGONE = VEHICLE_PROFILE.copy()
+
+# Risk zones around the vehicle profile: (name, margin in m, colour)
+# Margins come from --zone-margins (default 0.5 1.5): working values, not regulatory ones.
+MARGES_ZONES_RISQUE = [
+    (f"Danger zone (+{CLI_ARGS.zone_margins[0]:g} m)", CLI_ARGS.zone_margins[0], "red"),
+    (f"Warning zone (+{CLI_ARGS.zone_margins[1]:g} m)", CLI_ARGS.zone_margins[1], "orange"),
+]
+
+def elargir_profil(profil_2d, marge):
+    """
+    Agrandit le profil en décalant chacun de ses côtés de `marge` mètres vers
+    l'extérieur (distance constante, coins en onglet). Le côté au sol (v = 0)
+    n'est pas décalé : la zone reste posée au niveau du rail.
+    """
+    n = len(profil_2d)
+    centre = profil_2d.mean(axis=0)
+    normales, decalages = [], []
+    for i in range(n):  # côté i : du sommet i au sommet i+1
+        p, q = profil_2d[i], profil_2d[(i + 1) % n]
+        d = q - p
+        normale = np.array([d[1], -d[0]]) / np.linalg.norm(d)
+        if np.dot(normale, (p + q) / 2 - centre) < 0:
+            normale = -normale  # orientation vers l'extérieur
+        normales.append(normale)
+        au_sol = abs(p[1]) < 1e-9 and abs(q[1]) < 1e-9
+        decalages.append(0.0 if au_sol else marge)
+
+    nouveau = []
+    for i in range(n):  # sommet i = intersection des côtés i-1 et i décalés
+        A = np.array([normales[i - 1], normales[i]])
+        b = np.array([normales[i - 1] @ profil_2d[i] + decalages[i - 1],
+                      normales[i] @ profil_2d[i] + decalages[i]])
+        if abs(np.linalg.det(A)) < 1e-9:  # côtés parallèles
+            nouveau.append(profil_2d[i] + normales[i] * decalages[i])
+        else:
+            nouveau.append(np.linalg.solve(A, b))
+    return np.array(nouveau)
+
+def construire_zones_risque(profil_2d):
+    """Retourne [(nom, profil élargi, couleur), ...] pour chaque zone de risque."""
+    return [(nom, elargir_profil(profil_2d, marge), couleur)
+            for nom, marge, couleur in MARGES_ZONES_RISQUE]
+
+ZONES_GABARIT = construire_zones_risque(PROFIL_HEXAGONE)
 
 # =============================================================================
 # 2. EXTRACTION 3D LOCALE D'UNE METHODE
@@ -630,6 +835,23 @@ def visualiser_fusion_et_box(csv_methode_1, csv_methode_2, err1, err2, sec_id=0)
             showlegend=False, hoverinfo="skip"
         ))
 
+    # Zones de risque élargies autour du gabarit (clic sur la légende = masquer/afficher)
+    for nom_zone, profil_zone, couleur_zone in ZONES_GABARIT:
+        aretes_zone = extruder_box_autour_vecteur(pts_axe_fusion, profil_2d=profil_zone)
+        for k in range(len(profil_zone)):
+            fig.add_trace(go.Scatter3d(
+                x=aretes_zone[k][:, 0], y=aretes_zone[k][:, 2], z=aretes_zone[k][:, 1],
+                mode="lines", line=dict(color=couleur_zone, width=2), opacity=0.6,
+                name=nom_zone, legendgroup=nom_zone, showlegend=(k == 0)
+            ))
+        for i in range(0, N, max(1, N // 8)):
+            cadre = np.array([aretes_zone[k][i] for k in range(len(profil_zone))] + [aretes_zone[0][i]])
+            fig.add_trace(go.Scatter3d(
+                x=cadre[:, 0], y=cadre[:, 2], z=cadre[:, 1],
+                mode="lines", line=dict(color=couleur_zone, width=1), opacity=0.6,
+                legendgroup=nom_zone, showlegend=False, hoverinfo="skip"
+            ))
+
     fig.update_layout(
         title=f"Gabarit 3D issu de la Fusion (Err M1: {err1*100:.0f}% | Err M2: {err2*100:.0f}%)",
         paper_bgcolor="black",
@@ -646,7 +868,7 @@ def visualiser_fusion_et_box(csv_methode_1, csv_methode_2, err1, err2, sec_id=0)
 # =============================================================================
 # 6. EXEMPLES D'EXÉCUTION
 # =============================================================================
-if __name__ == "__main__":
+if __name__ == "__main__" and 2 in CLI_ARGS.parts:
     f1 = "axe_brut_et_lisse_par_seconde.csv"
     f2 = "trajectoire_video_complete.csv"
 
@@ -706,7 +928,7 @@ import plotly.graph_objects as go
 # =============================================================================
 # 1. PARAMÈTRES GÉOMÉTRIQUES, CAMÉRA ET ODOMÉTRIE
 # =============================================================================
-ECARTEMENT_RAILS_M = 1.435  # UIC
+ECARTEMENT_RAILS_M = RAIL_GAUGE_M  # --rail-gauge (default 1435 mm)
 DISTANCE_MAX_Z = 55.0
 NB_POINTS_IGNORE = 3
 
@@ -715,14 +937,11 @@ INTERVALLE_TEMPS_S = 1.0
 VITESSE_M_S = VITESSE_KM_H / 3.6                # 22.2222 m/s
 DELTA_S_PAR_FRAME = VITESSE_M_S * INTERVALLE_TEMPS_S
 
-PROFIL_HEXAGONE = np.array([
-    [ 1.5, 0.0],  # P1 : Bas droit
-    [ 1.5, 2.2],  # P2 : Épaulement droit
-    [ 0.8, 3.2],  # P3 : Toit droit
-    [-0.8, 3.2],  # P4 : Toit gauche
-    [-1.5, 2.2],  # P5 : Épaulement gauche
-    [-1.5, 0.0]   # Bas gauche
-])
+# Set from the command line: --vehicle-width, --vehicle-height, --shoulder-height, --roof-width
+PROFIL_HEXAGONE = VEHICLE_PROFILE.copy()
+
+# Zones de risque (marges réglées dans MARGES_ZONES_RISQUE, partie 2 de ce fichier)
+ZONES_GABARIT = construire_zones_risque(PROFIL_HEXAGONE)
 
 # =============================================================================
 # 2. CHARGEMENT ET EXTRACTION LOCALE DU VECTEUR 3D
@@ -884,6 +1103,7 @@ def executer_fusion_10_premieres_frames():
 
     p_raccord_courant = np.array([0.0, 0.0, 0.0])
     yaw_cumule = 0.0
+    zones_en_legende = set()
 
     for idx, sec_id in enumerate(secondes_m1):
         err1 = erreurs_m1[idx]
@@ -969,6 +1189,18 @@ def executer_fusion_10_premieres_frames():
                 legendgroup=nom_groupe, showlegend=False, hoverinfo="skip"
             ))
 
+        # 6. Zones de risque élargies autour du même tronçon (une entrée de légende par zone)
+        for nom_zone, profil_zone, couleur_zone in ZONES_GABARIT:
+            aretes_zone = extruder_box_3d(pts_troncon, profil_2d=profil_zone)
+            for k in range(len(profil_zone)):
+                fig.add_trace(go.Scatter3d(
+                    x=aretes_zone[k][:, 0], y=aretes_zone[k][:, 2], z=aretes_zone[k][:, 1],
+                    mode="lines", line=dict(color=couleur_zone, width=1), opacity=0.5,
+                    name=nom_zone, legendgroup=nom_zone,
+                    showlegend=(nom_zone not in zones_en_legende), hoverinfo="skip"
+                ))
+                zones_en_legende.add(nom_zone)
+
     fig.update_layout(
         title="Gabarit Continu Déroulé issu de la Fusion des 2 Méthodes (10 premières secondes)",
         paper_bgcolor="black",
@@ -982,7 +1214,7 @@ def executer_fusion_10_premieres_frames():
     )
     fig.show()
 
-if __name__ == "__main__":
+if __name__ == "__main__" and 3 in CLI_ARGS.parts:
     executer_fusion_10_premieres_frames()
 
 
@@ -1007,18 +1239,20 @@ from shapely.geometry import Polygon
 # =============================================================================
 # 1. PARAMÈTRES GÉOMÉTRIQUES DU GABARIT (UIC STANDARD)
 # =============================================================================
-ECARTEMENT_RAILS_M = 1.435  # Écartement métrique normalisé UIC
+ECARTEMENT_RAILS_M = RAIL_GAUGE_M  # --rail-gauge (default 1435 mm)
 NB_POINTS_IGNORE = 3        # Évite le bruit au ras du capteur
 
-# Profil transversal hexagonal standard (u = largeur latérale X, v = hauteur sol Y en mètres)
-PROFIL_HEXAGONE = np.array([
-    [ 1.5, 0.0],  # P1 : Bas droit (sol / ballast)
-    [ 1.5, 2.2],  # P2 : Épaulement droit
-    [ 0.8, 3.2],  # P3 : Toit droit (dégagement caténaire)
-    [-0.8, 3.2],  # P4 : Toit gauche
-    [-1.5, 2.2],  # P5 : Épaulement gauche
-    [-1.5, 0.0]   # P6 : Bas gauche (sol / ballast)
-])
+# Profil transversal hexagonal (u = largeur latérale X, v = hauteur sol Y en mètres)
+# Set from the command line: --vehicle-width, --vehicle-height, --shoulder-height, --roof-width
+PROFIL_HEXAGONE = VEHICLE_PROFILE.copy()
+
+# Zones de risque autour du gabarit (marges : --zone-margins, partie 2 de ce fichier),
+# de la plus proche à la plus large. Couleurs OpenCV en BGR.
+COULEURS_BGR = {"red": (0, 0, 255), "orange": (0, 165, 255)}
+ZONES_GABARIT_2D = [(nom, profil, COULEURS_BGR.get(couleur, (255, 255, 255)))
+                    for nom, profil, couleur in construire_zones_risque(PROFIL_HEXAGONE)]
+COULEUR_GABARIT_BGR = (0, 255, 255)   # jaune
+COULEUR_DEGAGE_BGR = (0, 255, 0)      # vert
 
 # =============================================================================
 # 2. FONCTION DE TRAITEMENT ET PROJECTION PAR IMAGE
@@ -1062,30 +1296,54 @@ def analyser_et_projeter_frame(chemin_img, chemin_csv, chemin_label, dossier_sor
     w_px = df_sorted[col_w].values * scale_x
     echelle_px_m = w_px / ECARTEMENT_RAILS_M
 
-    # --- B. Construction des tranches 2D du gabarit ---
-    sections_2d = []
-    polys_tranches = []
-    for k in range(len(u_centre)):
-        uc, vc, ech = u_centre[k], v_centre[k], echelle_px_m[k]
-        pts_tranche = [[uc + (u_loc * ech), vc - (v_loc * ech)] for (u_loc, v_loc) in PROFIL_HEXAGONE]
-        poly = Polygon(pts_tranche)
-        if poly.is_valid:
-            sections_2d.append(np.array(pts_tranche, dtype=np.int32))
-            polys_tranches.append(poly)
+    # --- B. Construction des tranches 2D du gabarit et des zones de risque ---
+    def projeter_profil(profil_2d):
+        """Une tranche (polygone image) par point de l'axe, à l'échelle locale px/m."""
+        sections, polys = [], []
+        for uc, vc, ech in zip(u_centre, v_centre, echelle_px_m):
+            pts = [[uc + (u_loc * ech), vc - (v_loc * ech)] for (u_loc, v_loc) in profil_2d]
+            sections.append(np.array(pts, dtype=np.int32))
+            polys.append(Polygon(pts))
+        return sections, polys
 
-    # --- C. Rendu visuel du gabarit sur un calque transparent ---
+    sections_2d, polys_tranches = projeter_profil(PROFIL_HEXAGONE)
+    # Tranches invalides retirées partout pour garder les indices alignés avec v_centre
+    valides = [k for k, p in enumerate(polys_tranches) if p.is_valid]
+    v_centre = v_centre[valides]
+    sections_2d = [sections_2d[k] for k in valides]
+    polys_tranches = [polys_tranches[k] for k in valides]
+    zones = []  # [(nom, couleur, sections, polys), ...] de la plus proche à la plus large
+    for nom_zone, profil_zone, couleur_zone in ZONES_GABARIT_2D:
+        s_z, p_z = projeter_profil(profil_zone)
+        zones.append((nom_zone, couleur_zone, [s_z[k] for k in valides], [p_z[k] for k in valides]))
+
+    # --- C. Rendu visuel du gabarit et des zones sur un calque transparent ---
     overlay = img.copy()
 
-    # Anneaux transversaux (couleur magenta)
+    def tracer_aretes(sections, couleur, epaisseur):
+        # Arêtes longitudinales au sol et au faîte du toit
+        for sommet_idx in [0, 2, 3, 5]:
+            ligne = np.array([s[sommet_idx] for s in sections], dtype=np.int32)
+            cv2.polylines(overlay, [ligne], isClosed=False, color=couleur, thickness=epaisseur)
+
+    # Zones de risque (de la plus large à la plus proche, pour que le gabarit reste au-dessus)
+    for _, couleur_zone, sections_zone, _ in reversed(zones):
+        tracer_aretes(sections_zone, couleur_zone, 2)
+
+    # Anneaux transversaux du gabarit (couleur magenta)
     for i in range(0, len(sections_2d), max(1, len(sections_2d) // 12)):
         cv2.polylines(overlay, [sections_2d[i]], isClosed=True, color=(255, 0, 255), thickness=1)
-
-    # Arêtes longitudinales au sol et au faîte du toit (jaune)
-    for sommet_idx in [0, 2, 3, 5]:
-        ligne = np.array([sections_2d[k][sommet_idx] for k in range(len(sections_2d))], dtype=np.int32)
-        cv2.polylines(overlay, [ligne], isClosed=False, color=(0, 255, 255), thickness=2)
+    tracer_aretes(sections_2d, COULEUR_GABARIT_BGR, 2)
 
     cv2.addWeighted(overlay, 0.45, img, 0.55, 0, img)
+
+    # Légende
+    legende = [("Gabarit vehicule", COULEUR_GABARIT_BGR)] + [(nom, coul) for nom, coul, _, _ in zones]
+    for i, (texte, couleur) in enumerate(legende):
+        y_leg = 25 + 25 * i
+        cv2.rectangle(img, (15, y_leg - 12), (35, y_leg + 3), couleur, -1)
+        cv2.putText(img, texte, (45, y_leg), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 3, cv2.LINE_AA)
+        cv2.putText(img, texte, (45, y_leg), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
 
     # --- D. Traitement des obstacles YOLO ---
     if not os.path.exists(chemin_label):
@@ -1125,17 +1383,34 @@ def analyser_et_projeter_frame(chemin_img, chemin_csv, chemin_label, dossier_sor
             aire_inter = 0.0
             pct_intrusion = 0.0
 
-        # Tracé de la boîte d'obstacle
-        couleur = (0, 0, 255) if collision else (0, 255, 0)
-        cv2.rectangle(img, (xmin, ymin), (xmax, ymax), couleur, 3)
+        # Hors gabarit : zone de risque la plus proche touchée (None si aucune)
+        zone_touchee = None
+        if not collision:
+            for nom_zone, couleur_zone, _, polys_zone in zones:
+                if polys_zone[idx_profondeur].intersects(poly_obs):
+                    zone_touchee = (nom_zone, couleur_zone)
+                    break
 
-        texte_statut = f"COLLISION : {pct_intrusion:.1f}%" if collision else "DEGAGE (0%)"
+        # Tranches (gabarit + zones) à la profondeur de l'obstacle
+        for _, couleur_zone, sections_zone, _ in zones:
+            cv2.polylines(img, [sections_zone[idx_profondeur]], isClosed=True, color=couleur_zone, thickness=1)
+        cv2.polylines(img, [sections_2d[idx_profondeur]], isClosed=True, color=COULEUR_GABARIT_BGR, thickness=1)
+
+        # Tracé de la boîte d'obstacle
+        if collision:
+            couleur, texte_statut = (0, 0, 255), f"COLLISION : {pct_intrusion:.1f}%"
+        elif zone_touchee:
+            couleur, texte_statut = zone_touchee[1], zone_touchee[0].upper()
+        else:
+            couleur, texte_statut = COULEUR_DEGAGE_BGR, "DEGAGE (0%)"
+        cv2.rectangle(img, (xmin, ymin), (xmax, ymax), couleur, 3)
         cv2.putText(img, texte_statut, (xmin - 20, max(20, ymin - 10)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.65, couleur, 2)
 
         resultats_objets.append({
             "classe": cls_id,
             "collision": collision,
+            "zone": "Gabarit" if collision else (zone_touchee[0] if zone_touchee else None),
             "pourcentage": pct_intrusion,
             "aire_intersection": aire_inter,
             "bbox": [xmin, ymin, xmax, ymax]
@@ -1179,7 +1454,8 @@ def executer_analyse_temporelle(nb_frames=10):
         if res:
             obs = res[0]
             statut_str = "OUI (COLLISION)" if obs["collision"] else "NON (DÉGAGÉ)"
-            print(f"[Frame {idx:02d}] {nom_f:<9} | Intersection : {statut_str:<15} | Pourcentage : {obs['pourcentage']:5.1f} %")
+            print(f"[Frame {idx:02d}] {nom_f:<9} | Intersection : {statut_str:<15} | Pourcentage : {obs['pourcentage']:5.1f} %"
+                  f" | Zone : {obs['zone'] or '-'}")
 
     print("-" * 72)
     print("Toutes les images annotées sont prêtes dans le dossier : ./sorties_analyse/")
@@ -1187,5 +1463,5 @@ def executer_analyse_temporelle(nb_frames=10):
 # =============================================================================
 # 4. EXÉCUTION
 # =============================================================================
-if __name__ == "__main__":
+if __name__ == "__main__" and 4 in CLI_ARGS.parts:
     executer_analyse_temporelle(nb_frames=10)
