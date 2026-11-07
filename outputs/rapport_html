@@ -168,17 +168,17 @@ def analyser_et_projeter_frame(chemin_img, df_trajectoire, chemin_label, sec_id,
             idx_profondeur = np.argmin(np.abs(v_centre - ymax))
             tranche_locale = polys_tranches[idx_profondeur]
 
-            collision = tranche_locale.intersects(poly_obs)
-            pct_intrusion = (tranche_locale.intersection(poly_obs).area / aire_obs * 100.0) if collision else 0.0
+            intrusion = tranche_locale.intersects(poly_obs)
+            pct_intrusion = (tranche_locale.intersection(poly_obs).area / aire_obs * 100.0) if intrusion else 0.0
 
-            couleur = (0, 0, 255) if collision else (0, 255, 0)
+            couleur = (0, 0, 255) if intrusion else (0, 255, 0)
             cv2.rectangle(img, (xmin, ymin), (xmax, ymax), couleur, 2)
-            cv2.putText(img, f"{'COLLISION' if collision else 'DEGAGE'} ({pct_intrusion:.0f}%)", 
+            cv2.putText(img, f"{'INTRUSION' if intrusion else 'DEGAGE'} ({pct_intrusion:.0f}%)", 
                         (xmin, max(20, ymin - 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, couleur, 2)
 
             resultats_objets.append({
                 "classe": cls_id,
-                "collision": collision,
+                "intrusion": intrusion,
                 "pourcentage": pct_intrusion,
                 "bbox": [xmin, ymin, xmax, ymax]
             })
@@ -197,19 +197,19 @@ def generer_rapport_html(chemin_csv="sorties_analyse/rapport_analyse.csv", chemi
     df = pd.read_csv(chemin_csv)
     
     total_frames = len(df)
-    df_collisions = df[df["statut"].str.lower() == "collision"]
-    nb_collisions = len(df_collisions)
+    df_intrusions = df[df["statut"].str.lower() == "intrusion"]
+    nb_intrusions = len(df_intrusions)
     max_intrusion = df["intrusion_max_pct"].max() if not df.empty else 0.0
 
     cartes_incidents_html = ""
-    for _, row in df_collisions.iterrows():
+    for _, row in df_intrusions.iterrows():
         nom_img = f"resultat_{row['frame']}.jpg"
         chemin_relatif_img = f"./{nom_img}"
         
         cartes_incidents_html += f"""
         <div class="incident-card">
             <div class="incident-header">
-                <span class="badge badge-danger">COLLISION</span>
+                <span class="badge badge-danger">INTRUSION</span>
                 <strong>Position :</strong> <span style="font-weight: bold; color: #0284c7;">{row['pk']}</span> (+{row['distance_parcourue_m']} m) |
                 <strong>Frame :</strong> {row['frame']} | 
                 <strong>Timestamp :</strong> {row['timestamp']} ({row['timestamp_sec']}s) |
@@ -225,7 +225,7 @@ def generer_rapport_html(chemin_csv="sorties_analyse/rapport_analyse.csv", chemi
         """
 
     # Préparation du bloc HTML en dehors de la f-string
-    if nb_collisions > 0:
+    if nb_intrusions > 0:
         contenu_incidents = cartes_incidents_html
     else:
         contenu_incidents = '<div class="empty-state">Aucune intrusion détectée sur l\'ensemble des frames. Voie 100% dégagée.</div>'
@@ -264,15 +264,15 @@ def generer_rapport_html(chemin_csv="sorties_analyse/rapport_analyse.csv", chemi
                 <div class="kpi-value">{total_frames}</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-title">Collisions détectées</div>
-                <div class="kpi-value {'danger' if nb_collisions > 0 else ''}">{nb_collisions}</div>
+                <div class="kpi-title">Intrusions détectées</div>
+                <div class="kpi-value {'danger' if nb_intrusions > 0 else ''}">{nb_intrusions}</div>
             </div>
             <div class="kpi-card">
                 <div class="kpi-title">Intrusion maximale</div>
                 <div class="kpi-value {'danger' if max_intrusion > 0 else ''}">{max_intrusion:.1f}%</div>
             </div>
         </div>
-        <h2>Détail des Collisions ({nb_collisions})</h2>
+        <h2>Détail des Intrusions ({nb_intrusions})</h2>
         {contenu_incidents}
     </div>
 </body>
@@ -352,11 +352,11 @@ def executer_analyse_complete(
         )
 
         if res is not None:
-            collisions = [o for o in res if o["collision"]]
-            a_collision = len(collisions) > 0
-            
-            statut = "collision" if a_collision else "dégagé"
-            max_pct = max((o["pourcentage"] for o in collisions), default=0.0)
+            intrusions = [o for o in res if o["intrusion"]]
+            a_intrusion = len(intrusions) > 0
+
+            statut = "intrusion" if a_intrusion else "dégagé"
+            max_pct = max((o["pourcentage"] for o in intrusions), default=0.0)
             timestamp_formatte = str(timedelta(seconds=sec_id))
 
             # Calcul de la distance et du PK
@@ -368,7 +368,7 @@ def executer_analyse_complete(
             pk_formate = f"PK {pk_km}+{pk_m:03d}"
 
             # Affichage console enrichi
-            statut_console = f"OUI ({len(collisions)} collision(s))" if a_collision else "NON (DÉGAGÉ)"
+            statut_console = f"OUI ({len(intrusions)} intrusion(s))" if a_intrusion else "NON (DÉGAGÉ)"
             print(f"[{idx:03d}/{total}] {nom_base:<20} | {pk_formate} | Seconde : {sec_id:03d} | Statut : {statut_console:<20} | Intrusion : {max_pct:5.1f}%")
 
             donnees_csv.append({
