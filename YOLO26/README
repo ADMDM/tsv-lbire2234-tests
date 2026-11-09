@@ -1,37 +1,17 @@
 Avant de faire tourner le code -> installer ultralytics 
 https://docs.ultralytics.com/quickstart
 
-L'organisation des fichiers est la suivante :
-YOLO26/
-├── train/
-│   ├── images/ (les photos d'entraînement)
-│   └── labels/ (les fichiers .txt correspondants)
-│   └── labels.cache/ 
-└── valid/
-│   ├── images/ (les photos de validation)
-│   └── labels/
-│   └── labels.cache/ 
-└── test/
-│   ├── images/ (les photos de test)
-│   └── labels/
-└── data.yalm/
+Pour éviter de devoir entraîner le modèle, j'ai upload les poids du modèle déjà entraîné ("runs/semantic/train/weights/best.pt"). Téléchargez tout le dossier "runs" pour faire tourner le code "script.py".
 
+Vous pouvez changer à la ligne 22, la vidéo source et à la ligne 23, le nombre de frames souhaitées.
 
-
-"entree_video.py" est le script adapté à une entrée vidéo, il fonctionne de la même façon. 
-!! Il ne comprend pas l'entraînement, il faut charger les poids de l'entraînements réalisé avec "script.py"
-Un calcul d'incertitude a été ajouté -> on obtient un intervalle de confiance à 95%.
-
-"trajectoire_video_complete.csv" est le csv contenant les résultats pour la vidéo de 25 min. 
-Voici à quoi correspondent chaque colonne :
-- frame : Numéro séquentiel de l'image analysée dans la vidéo.   
-- timestamp_s : Temps écoulé depuis le début de la vidéo en secondes (frame / FPS), utile pour synchroniser les données avec un capteur ou un relevé kilométrique.   
-- y : Coordonnée verticale dans l'image (en pixels, de 0 tout en haut jusqu'au bas de l'image).   
-- x_centre : Abscisse horizontale (en pixels) du centre lissé de la voie ferrée, servant de ligne de référence pour guider le gabarit.   
-- x_rail_gauche : Abscisse horizontale calculée pour le rail de gauche à cette hauteur y.   
-- x_rail_droit : Abscisse horizontale calculée pour le rail de droite à cette hauteur y.   
-- largeur_pixels : Écartement apparent entre les deux rails à cette hauteur y.   
-- sigma_px : Écart-type d'incertitude statistique brut calculé par la régression en pixels.
-- marge_95_px : Demi-largeur du couloir de confiance à 95 % exprimée en pixels (1,96 * sigma_px).
-- incertitude_95_cm : Marge d'erreur physique réelle sur le terrain exprimée en centimètres.
-- statut : Indique la source de la trajectoire pour cette frame : detecte si le masque YOLO était présent et valide, ou interpole si la détection a été temporairement reconduite depuis la frame précédente.   
+Le csv de sortie est organisé comme suit :
+"frame": Numéro séquentiel de l'image traitée.
+"timestamp_s": Position temporelle en secondes.
+"y": Ordonnée verticale dans l'image (de la base proche vers l'horizon).
+"x_centre": Abscisse pour le centre de la voie.
+"x_rail_gauche": Abscisse calculée pour le rail de gauche.
+"x_rail_droit": Abscisse calculée pour le rail de droite.
+"largeur_pixels": Écartement transversal à cette profondeur.
+"sigma_px": Écart-type d'incertitude en pixels.
+"incertitude_95_cm": Marge d'incertitude physique en centimètres à cette hauteur.
