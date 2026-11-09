@@ -15,15 +15,18 @@ import cv2
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dataset", type=str, default="dataset")
+    parser.add_argument("--dataset", type=str, default="dataset_yoloe", help="nom du dataset créé par extract_and_label.py")
     parser.add_argument("--video", type=str, default=None, help="vidéo d'origine (pour lire sa cadence)")
     parser.add_argument("--fps", type=float, default=None, help="cadence de la vidéo de sortie")
-    parser.add_argument("--out", type=str, default="video_annotee.mp4")
+    parser.add_argument("--out", type=str, default="video_yoloe_annotee.mp4", help="nom de la vidéo de sortie")
     args = parser.parse_args()
 
     base = Path(__file__).resolve().parent
-    img_dir = base / args.dataset / "images"
-    lbl_dir = base / args.dataset / "labels"
+    dataset_dir = base / "datasets" / args.dataset   # dataset créé par extract_and_label.py
+    out_dir = base / "video_annotees"                # toutes les vidéos de sortie vont ici
+    out_dir.mkdir(exist_ok=True)
+    img_dir = dataset_dir / "images"
+    lbl_dir = dataset_dir / "labels"
     images = sorted(img_dir.glob("*.jpg"))
     if not images:
         raise FileNotFoundError(f"Aucune image dans {img_dir}")
@@ -46,7 +49,7 @@ def main():
 
     # noms des classes (écrits par extract_and_label.py)
     names = {}
-    classes_file = base / args.dataset / "classes.txt"
+    classes_file = dataset_dir / "classes.txt"
     if classes_file.exists():
         for line in classes_file.read_text().splitlines():
             i, nm = line.split(maxsplit=1)
@@ -55,7 +58,7 @@ def main():
                (255, 255, 0), (128, 0, 255), (0, 0, 255)]
 
     h, w = cv2.imread(str(images[0])).shape[:2]
-    writer = cv2.VideoWriter(str(base / args.out), cv2.VideoWriter_fourcc(*"mp4v"), fps_out, (w, h))
+    writer = cv2.VideoWriter(str(out_dir / args.out), cv2.VideoWriter_fourcc(*"mp4v"), fps_out, (w, h))
 
     for img_path in images:
         frame = cv2.imread(str(img_path))
@@ -80,7 +83,7 @@ def main():
         writer.write(frame)
 
     writer.release()
-    print(f"Vidéo créée : {base / args.out}")
+    print(f"Vidéo créée : {out_dir / args.out}")
 
 
 if __name__ == "__main__":
