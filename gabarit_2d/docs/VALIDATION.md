@@ -1,6 +1,8 @@
-# Ce que démontre la comparaison
+# Protocoles de validation et limites
 
-## Expérience contrôlée
+**Résultat : aucune configuration de tuilage retenue.** Voir les [tableaux complets](RESULTATS_VALIDATION.md). La livraison garde la référence et la mise à vérifier des hypothèses train, sans gain annoncé sur les petits objets.
+
+## Première expérience contrôlée, rejetée
 
 La V2 utilise **le même checkpoint de déchets que la V1**. L'expérience ne mesure donc pas un nouvel entraînement. Elle compare une seule vue globale avec cette vue complétée par des vues rapprochées, puis un dédoublonnage des masques.
 
@@ -9,13 +11,21 @@ Le protocole est fixé avant de lire les nouveaux scores :
 - 288 images de **validation TACO**, sans utiliser le test final pour choisir les tuiles ;
 - mêmes fichiers, mêmes annotations COCO, même grille préparée et même checkpoint pour les deux méthodes ;
 - toutes les composantes des annotations conservées ; aire recalculée dans la grille préparée ;
-- première configuration : tuiles de 640 pixels, recouvrement de 25 %, entrée réseau de 960 pixels ;
+- première configuration : tuiles de 640 pixels, recouvrement nominal de 25 %, entrée réseau de 960 pixels ; la dernière tuile, décalée au bord de l’image, peut recouvrir davantage la précédente ;
 - comparaison AP avec les scores à partir de 0,001 et au plus 100 prédictions par image après dédoublonnage ;
 - configuration admissible si AP des petits objets augmente et si l'AP globale ne perd pas plus de 0,01 ;
 - essai à 512 pixels uniquement si la configuration 640 n'est pas admissible ;
 - seuil de fonctionnement à 0,15 conservé. Il est appliqué aux prédictions brutes avant le dédoublonnage ; il n'est pas choisi après lecture de ces nouveaux résultats.
 
 Le fichier `METRICS.json` de l'exécution fait foi pour les résultats. La validation a des empreintes de fichiers et un cache de prédictions pour rendre le calcul inspectable. Le script est volontairement lié au checkpoint contrôlé ; réutiliser une autre expérience exige un nouveau protocole explicite.
+
+## Deux explorations supplémentaires, également rejetées
+
+Après la perte d’AP globale et l’augmentation des faux positifs, l’essai 512 prévu initialement n’a pas été exécuté. Une nouvelle grille a été déclarée : seuils des ajouts 0,35 / 0,50 / 0,65 / 0,80, aire maximale 0,1 % / 0,2 % / 0,4 % de l’image, avec conservation de tous les masques globaux, exclusion des bords et des recouvrements excessifs. Une troisième expérience ajoute la confirmation du masque par une autre tuile distincte à IoU > 0,5. Elle ne change pas les scores.
+
+Dans les deux grilles, les cinq conditions sont obligatoires : précision au moins égale à la référence moins 3 points, rappel des petits objets strictement supérieur, F2 au moins égal, AP_small strictement supérieure et AP globale au moins égale à la référence moins 1 point. Les règles de départage sont fixées avant les métriques. Les 12 configurations de chacune des deux grilles échouent ; aucun gagnant n’est forcé.
+
+Cette réutilisation de la même validation pour explorer plusieurs idées n’est pas un test indépendant. Les critères ne sont pas relâchés après lecture des résultats. Les masques globaux de score au moins 0,001 sont tous conservés pour AP, y compris les faibles ; le plafond COCO de 100 détections intervient dans la métrique, pas comme une suppression annoncée de la référence livrée.
 
 ## Les termes
 

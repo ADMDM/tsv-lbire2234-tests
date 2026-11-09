@@ -2,6 +2,15 @@
 
 | Programme | Ce qu'il fait |
 |---|---|
+| `finalize_guard_only.py` | Produit la livraison retenue : V1 préservée et hypothèses train concernées conservées à vérifier, sans nouvelle inférence ni nouveau suivi |
+| `verify_guard_only.py` | Vérifie indépendamment les masques, lignes CSV, points, rails, temps et règles de mise à vérifier |
+| `package_guard_video.py` | Crée le paquet final corrigé, vérifie toutes les entrées du ZIP et écrit son reçu |
+| `selection_evidence.py` | Vérifie les preuves et critères des expériences sélectives sans transformer un rejet en validation |
+| `guard_only_common.py` | Préserve le texte exact des lignes CSV et vérifie les preuves des expériences rejetées |
+| `selective_refinement.py` | Variante expérimentale rejetée : filtre les ajouts par score, aire, bords et recouvrement en préservant la référence |
+| `multiview_confirmation.py` | Variante expérimentale rejetée : exige un accord entre deux fenêtres distinctes à IoU > 0,5 |
+| `evaluate_selective_validation.py` | Rejoue les 12 configurations sélectives sur le cache de validation, sans réseau |
+| `evaluate_consensus_validation.py` | Rejoue les 12 configurations avec confirmation entre fenêtres, sans réseau |
 | `prepare_taco_seg.py` | Télécharge depuis les liens présents dans les annotations officielles, prépare les images et une classe « dechet », vérifie les polygones et sépare les groupes |
 | `verify_taco_seg.py` | Contrôle les fichiers préparés et leurs associations |
 | `train_litter.py` | Entraîne le modèle de segmentation de déchets, fige les données et journalise les étapes |
@@ -10,7 +19,7 @@
 | `evaluate_original_coco.py` | Compare les prédictions aux polygones COCO d'origine, en conservant les composantes disjointes |
 | `evaluate_tiled_validation.py` | Compare global seul et global + tuiles sur les mêmes 288 images de validation préparées, avec cache des tuiles |
 | `infer_gabarit_2d.py` | Produit la référence V1 à partir d'une vidéo, des rails déjà calculés, d'un segmentateur public et du modèle de déchets |
-| `refine_video.py` | Réutilise les masques V1 vérifiés, ajoute des vues rapprochées et la quarantaine « train », puis produit la V2 |
+| `refine_video.py` | Réutilise V1 et produit la vidéo expérimentale avec toutes les tuiles ; cette variante n’est pas retenue |
 | `small_object_refinement.py` | Découpe les vues, prédit leurs masques, dédoublonne et applique la règle de quarantaine |
 | `corridor_geometry.py` | Transforme les sections de rails valides en zone observée, calcule le recouvrement et encode les contours |
 | `rail_io.py` | Lit les lignes CSV de rails, vérifie leur alignement avec les frames et dessine les limites et le milieu |
@@ -30,7 +39,17 @@ Trois questions sont distinctes :
 
 Un vérificateur « passed » signifie que les fichiers concordent avec les calculs annoncés. Il ne signifie pas que toutes les prédictions sont justes.
 
-## Comment une frame est traitée en V2
+## Comment une frame est traitée dans la livraison retenue
+
+1. Vérifier la référence V1 et les trois rapports qui concluent au rejet des ajouts expérimentaux.
+2. Lire la frame native, son temps et les mêmes rails.
+3. Garder les objets et leurs identifiants de V1 sans modifier les masques ni refaire leur association temporelle.
+4. Placer à vérifier les seules hypothèses train satisfaisant la règle, en conservant leur masque complet.
+5. Conserver exactement les lignes CSV et les points des objets retenus ; conserver le CSV des rails à l’identique.
+6. Redessiner les images concernées et écrire la nouvelle vidéo, sans inventer de frames.
+7. Vérifier indépendamment tous les fichiers avant le partage.
+
+## Comment fonctionne l’expérience de tuiles non retenue
 
 1. Lire l'image originale et son temps natif.
 2. Reprendre les mêmes limites de rails et l'axe médian que la V1.

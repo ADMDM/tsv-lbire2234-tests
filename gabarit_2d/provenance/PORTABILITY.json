@@ -24,6 +24,12 @@
       "experimental_source_sha256": "08fd16fe66dd58f08aa12fce709f6a5981c8c159f791014096ed566a1cd10cbb",
       "published_source_sha256": "cb70c59f6bbaa18c23a0279ed1ab33f411e4859504f7a040c6cbc746c4c29c6e",
       "change": "Use the platform temporary directory for synthetic tests."
+    },
+    {
+      "file": "selection_evidence.py",
+      "experimental_source_sha256": "f6ba87bd7dfb12fb4804532ec0a81eb07adeaaaaa72b7d6e3411aa345ffb469f",
+      "published_source_sha256": "f7a5cc5a8910c8ffdafac8032e2543a803067216e767ab53bc52dc846319f550",
+      "change": "Remove one trailing blank line only; bytecode and behavior unchanged."
     }
   ],
   "unchanged_inference_helper": {
@@ -34,7 +40,10 @@
     "cpu_existing_synthetic_tests_passed": 195,
     "cpu_relocation_tests_passed": 3,
     "gpu_inference_run_by_tests": false,
-    "environment": "Python 3.12 macOS arm64; package versions in requirements.txt"
+    "environment": "Python 3.12 macOS arm64; package versions in requirements.txt",
+    "cpu_complete_publication_suite_passed": 315,
+    "cpu_complete_suite_elapsed_seconds": 8.591,
+    "cpu_complete_suite_date": "2026-11-09"
   },
   "exclusions": [
     "real images",

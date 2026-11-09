@@ -1,5 +1,5 @@
-GABARIT 2D — VERSION 2 : PETITS OBJETS ET HYPOTHÈSES À VÉRIFIER
-============================================================
+GABARIT 2D — VERSION 2 CORRIGÉE : RÉFÉRENCE CONSERVÉE, TRAIN À VÉRIFIER
+===================================================================
 
 COMMENCER PAR CES FICHIERS
 
@@ -19,17 +19,24 @@ Leurs contours sont disponibles dans la liste quarantined_predictions du TXT.
 
 RESULTATS_OBTENUS.txt résume les résultats réellement produits.
 MANIFESTE.json et VERIFICATION.json servent à retracer et contrôler le calcul.
-COMPARAISON_VALIDATION.json contient les résultats de validation publique.
+VALIDATION/ contient les rapports des trois expériences de validation publique.
 
 CE QUI CHANGE
 
-Le modèle de déchets analyse aussi des vues rapprochées et chevauchantes du
-couloir. On conserve la vue globale pour le contexte. Les silhouettes qui
-correspondent au même objet sont dédoublonnées ; leurs pixels ne sont pas
-additionnés aveuglément. Les contours sont replacés dans l'image originale.
+La livraison finale conserve exactement les objets de la référence V1,
+leurs silhouettes, identifiants, suivis et coordonnées. Elle met seulement
+à vérifier les hypothèses de train décrites ci-dessous.
+
+La recherche de petits objets a été testée avec des vues rapprochées, puis
+12 filtres plus sélectifs, puis 12 réglages exigeant une confirmation dans
+deux vues différentes. Aucun de ces 25 réglages n'a satisfait tous les critères
+de qualité annoncés. Ils retrouvaient parfois davantage de petits objets,
+mais dégradaient la précision ou la qualité de leurs contours. Ils ne sont
+donc pas activés dans cette livraison. Il n'y a pas de gain validé pour les
+petits objets dans la V2 corrigée. Les résultats négatifs restent documentés.
 
 Les poids du modèle restent ceux de l'entraînement TACO déjà effectué : cette
-V2 améliore la manière d'analyser les images, elle n'est pas un nouvel
+V2 corrige le classement des hypothèses de train, elle n'est pas un nouvel
 entraînement. Les limites des rails et l'axe restent ceux de la livraison V1.
 
 Une hypothèse de « train » peu confiante qui recouvre presque toute la voie,
@@ -40,8 +47,8 @@ jamais qu'il n'y a rien sur la voie. Elle est documentée dans le manifeste.
 
 La livraison contient un seul résultat fusionné de notre équipe. model_source
 indique seulement quel modèle a produit une silhouette ; vous n'avez pas à
-refaire notre fusion. Les identifiants d'objets et de suivi V2 sont nouveaux :
-pour comparer V1 et V2, utilisez les images et les temps, pas les track_id.
+refaire notre fusion. Les identifiants d'objets et de suivi de V1 sont conservés.
+Pour comparer les deux versions, utilisez d'abord les images et les temps.
 
 COMMENT RACCORDER LES DONNÉES
 
@@ -99,7 +106,7 @@ point_index ; le dernier se raccorde au premier lorsque closed=True. Un contour
 peut aussi n'être qu'un point ou une ligne très fine (boundary_kind).
 La fonction object_masks() fournie reconstruit les masques en respectant cela.
 
-Dans les TXT V2, objects contient les observations retenues.
+Dans les TXT de la V2 finale (schema_version=3), objects contient les observations retenues.
 quarantined_predictions contient séparément les hypothèses à vérifier.
 OBJETS.csv et POINTS_OBJETS.csv contiennent uniquement objects.
 A_VERIFIER.csv résume uniquement quarantined_predictions ; ses points complets

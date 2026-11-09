@@ -1,6 +1,14 @@
 GABARIT 2D — POURQUOI ET COMMENT FONCTIONNE LA VERSION 2
 Date de préparation : 9 novembre 2026
 
+DÉCISION FINALE
+La livraison conserve les objets de V1 et corrige seulement les hypothèses de
+train ambiguës. Aucun gain sur les petits objets n'a été validé. Le premier
+essai de tuiles et les deux grilles exploratoires de 12 configurations chacune
+ont été rejetés selon leurs critères annoncés. Les sections 2, 3 et 5 décrivent
+ces expériences, qui restent disponibles pour analyse mais ne sont pas activées
+dans la vidéo finale. Aucun poids n'a été réentraîné durant ces comparaisons.
+
 1. LE PROBLÈME TRAITÉ
 
 Dans une image large, un petit déchet peut n'occuper que quelques pixels.
@@ -28,18 +36,25 @@ chevauchent. Une fenêtre de 640 pixels, envoyée au réseau avec une taille
 d'entrée de 960, donne davantage de place aux petits détails qu'une image
 entière réduite à 960. L'échelle exacte dépend aussi de la forme de la fenêtre.
 
-Le chevauchement de 25 % évite qu'un objet se trouve toujours coupé sur un bord.
-Il ne garantit pas qu'un objet sera détecté. L'agrandissement ne recrée pas
+Le paramètre de chevauchement de 25 % définit le pas régulier. La dernière
+fenêtre est décalée pour rester dans l'image et peut donc recouvrir davantage
+la précédente. Ce recouvrement limite les objets toujours coupés sur un bord,
+sans garantir leur détection. L'agrandissement ne recrée pas
 des détails absents de l'image d'origine. La vue globale garde le contexte et
 les objets plus grands. Les contours de chaque fenêtre sont ensuite replacés
 dans les coordonnées originales.
 
-Les paramètres effectivement utilisés se lisent dans MANIFESTE.json. La règle
-de choix définie avant la comparaison est : évaluer les fenêtres de 640, puis
-celles de 512 seulement si 640 ne remplit pas le critère. La méthode doit
-améliorer AP_small tout en ne perdant pas plus de 0,01 d'AP50_95 globale.
-Les résultats numériques sont dans COMPARAISON_VALIDATION.json ; ce document
-de méthode ne préjuge pas du résultat de cette comparaison.
+Les paramètres effectivement utilisés se lisent dans MANIFESTE.json. Le premier
+protocole exigeait une amélioration d'AP_small et une perte d'AP50_95 globale
+d'au plus 0,01. Les tuiles 640 ont échoué : AP globale 34,55 % -> 32,70 % ;
+AP_small 10,26 % -> 10,90 % ; précision au seuil 0,15 : 51,92 % -> 21,16 %.
+Les objets petits étaient plus souvent retrouvés, mais les faux positifs
+passaient de 413 à 2 150. Cette variante n'est donc pas la livraison retenue.
+
+L'essai 512 prévu comme repli n'a pas été exécuté : nous avons arrêté le premier
+protocole pour corriger la fusion et les fausses alertes, avec une nouvelle
+variante explicitement exploratoire. Elle réutilise les prédictions 640 en
+cache, sans nouvel entraînement et sans nouvelle inférence du réseau.
 
 3. ÉVITER DE COMPTER TROIS FOIS LE MÊME OBJET
 
@@ -55,12 +70,39 @@ condition évite d'effacer un petit objet distinct simplement parce qu'il se
 trouve dans un grand masque imprécis. Les prédictions provenant de la même
 vue ne sont pas redédoublonnées par cette règle.
 
-Le programme préfère une silhouette non coupée par une fenêtre, puis un score
+Le premier passage préfère une silhouette non coupée par une fenêtre, puis un score
 plus élevé ; la vue globale départage les égalités. Il conserve une silhouette,
 sans fabriquer une union de toutes les formes. Un doublon avec le modèle public
 est traité séparément à IoU > 0,6. Un train mis à vérifier ne peut pas supprimer
 un candidat déchet. Le journal AUDIT_FUSION.jsonl conserve ces décisions dans
-le résultat de travail local.
+le résultat de travail local. Ce premier passage produit les candidats ; il ne
+constitue plus à lui seul la décision finale.
+
+Dans la variante expérimentale sélective, TOUS les masques de la vue globale sont
+conservés sans modification, sauf les trains ambigus rangés à vérifier. Les
+candidats ajoutés proviennent des masques de tuiles conservés au premier passage.
+On exige une petite aire rapportée à toute l'image, un score suffisant, aucun
+contact avec un bord de fenêtre ou d'image, et pas de recouvrement important
+avec un masque global. Rejet si IoU > 0,1 OU IoS > 0,2. Les ajouts sont traités
+par score décroissant et la même règle évite leurs doublons entre eux.
+
+La grille suivante a été figée avant son calcul : seuil d'ajout parmi
+0,35 / 0,50 / 0,65 / 0,80 ; aire maximale parmi 0,1 / 0,2 / 0,4 % de l'image.
+Cela donne 12 configurations. Une configuration doit simultanément augmenter
+AP_small et le rappel des petits objets, conserver au moins le F2 initial,
+perdre au plus 0,03 de précision et au plus 0,01 d'AP globale. Parmi celles qui
+respectent ces conditions, on choisit le meilleur rappel des petits objets,
+puis la meilleure précision. Si aucune ne passe, aucune n'est déclarée retenue.
+Les rapports donnent tous les essais et constatent l'absence de configuration
+admissible. Même le réglage 0,65 / 0,1 %, qui retrouve 110 petits masques sur 415
+au lieu de 103, diminue AP_small de 10,26 % à 8,64 %. Il n'est pas retenu.
+
+Une troisième expérience exige en plus une confirmation par une autre tuile :
+deux vues distinctes avec IoU de masque >0,5, sans compter une vue globale ni
+une simple inclusion IoS. Les mêmes 12 configurations et les mêmes 5 critères ont
+été appliqués. Aucune n'est admissible. Par exemple, 0,65 / 0,1 % retrouve 109
+petits masques, avec précision globale 51,25 %, mais AP_small 9,13 % < 10,26 %.
+On a donc arrêté ces filtres. Le programme final ne force aucun gagnant.
 
 4. LA FAUSSE DÉTECTION DE TRAIN
 
@@ -105,20 +147,24 @@ aire au plus égale à 32 × 32 pixels sur LA GRILLE PRÉPARÉE. Ce n'est pas un
 taille physique, et ce score n'est pas directement comparable à l'ancien
 AP_small calculé sur les photos en résolution originale ou sur un autre split.
 
-À score minimal 0,15 et IoU de masque au moins 0,50 :
+Pour le bilan au seuil de fonctionnement (globaux >=0,15 ; ajouts au seuil
+plus strict choisi), et avec IoU de masque au moins 0,50 :
   précision = bonnes correspondances / toutes les observations proposées ;
   rappel = bonnes correspondances / tous les objets de référence.
 Les correspondances sont faites un à un. Les faux positifs diminuent la
 précision ; les objets manqués diminuent le rappel. Leur rapport numérique
 est conservé avec les comptes TP, FP et FN dans le résultat de validation.
 
-Pour l'AP, les prédictions sont conservées dès le score 0,001. Pour les mesures
-au seuil vidéo, les prédictions brutes globales et locales sont d'abord filtrées
-à 0,15, puis dédoublonnées. Ce détail évite qu'un masque de score trop faible
-supprime un masque admissible avant le comptage.
+Pour l'AP de la variante sélective, TOUTES les prédictions globales initiales
+dès 0,001 sont conservées, auxquelles s'ajoutent les candidats sélectifs. Pour
+le scénario vidéo, les prédictions brutes sont d'abord filtrées à 0,15 avant
+le premier dédoublonnage ; le filtre sélectif s'applique ensuite aux ajouts.
+Le seuil supplémentaire ne retire pas les globaux V1 déjà retenus.
 
-Ce jeu sert au choix de la méthode. Il reste une validation de développement,
-pas un nouveau test final. L'ancien test public n'est pas réutilisé pour choisir
+Ce jeu a servi à constater l'échec du premier essai puis à examiner deux
+grilles de 12 réglages. Ce sont toujours les MÊMES 288 photos, pas 864 photos
+indépendantes. Il reste une validation de développement
+exploratoire, pas un nouveau test final. L'ancien test public n'est pas réutilisé pour choisir
 la taille des fenêtres. Le résultat TACO ne mesure pas directement la précision
 sur le ballast, les traverses ou tous les dangers possibles dans les vidéos TSV.
 
@@ -133,16 +179,19 @@ Un candidat est retenu lorsque sa silhouette recouvre le couloir observé.
 Les masques restent des prédictions 2D. Un recouvrement de quelques pixels peut
 venir d'une erreur de contour ou de rail et ne prouve pas un risque de collision.
 
-Le suivi ByteTrack cherche à relier les observations voisines. track_id peut
+Le suivi ByteTrack de V1 cherchait à relier les observations voisines. La V2
+corrigée conserve ces identifiants et suivis sans les recalculer. track_id peut
 changer ; track_confirmed ne certifie pas un danger. Les masques exportés sont
 ceux effectivement observés dans chaque image, sans inventer de contour pendant
 une absence. Les inconnues restent vides ou null.
 
-Le vérificateur indépendant reconstruit les masques à partir des points, refait
-les intersections avec le couloir, vérifie temps, dimensions, identifiants,
-classement des hypothèses et correspondances CSV/TXT. Le paquet ZIP contrôle
-chaque fichier par empreinte. Ces contrôles démontrent la cohérence des fichiers,
-pas la vérité de toutes les prédictions du réseau.
+La géométrie V1 a déjà été vérifiée par reconstruction des masques et des
+intersections. Pour la livraison corrigée, le vérificateur indépendant démontre
+que les objets retenus sont strictement identiques à cette V1 gelée et que leurs
+lignes CSV/points sont conservées octet pour octet. Il recalcule la géométrie
+des hypothèses de train, vérifie temps, dimensions et classement. Le paquet ZIP
+contrôle chaque fichier par empreinte. Ces contrôles démontrent la cohérence
+des fichiers, pas la vérité de toutes les prédictions du réseau.
 
 7. CE QU'IL FAUT FAIRE ENSUITE POUR MESURER LE GAIN SUR TSV
 

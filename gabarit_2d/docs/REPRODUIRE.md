@@ -1,6 +1,19 @@
 # Installer et reproduire
 
-## Installation du code
+## Pour l’équipe gabarit : lire la livraison vérifiée
+
+La solution la plus simple consiste à récupérer le paquet final déjà vérifié dans le partage du groupe. Ses CSV/TXT et sa vidéo sont directement utilisables ; il n’est pas nécessaire de refaire l’entraînement ou les expériences de validation.
+
+Pour lire les contours avec Python, garder `lire_contours.py` et `corridor_geometry.py` ensemble et installer seulement `numpy` et `opencv-python` :
+
+```bash
+python -m pip install numpy opencv-python
+python lire_contours.py --frame-file livraison/TXT/frame_000000.txt
+```
+
+Le TXT est un document JSON, avec temps, dimensions, liste d’objets et éventuelles hypothèses à vérifier. Voir [l’interface](INTERFACE_GABARIT.md).
+
+## Installation pour travailler sur le programme
 
 Depuis la racine du dépôt :
 
@@ -12,38 +25,48 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s . -p 'test_*.py'
 ```
 
-Les versions correspondent à l'environnement observé sous Python 3.12 sur Mac Apple Silicon. L'installation sur une autre plateforme peut nécessiter des versions compatibles de PyTorch et d'OpenCV ; elle n'est pas présentée comme déjà vérifiée. `--device auto` choisit MPS s'il est disponible, sinon CPU. Une demande explicite de MPS indisponible provoque une erreur claire.
+Les versions correspondent à Python 3.12 sur Mac Apple Silicon. L’installation sur une autre plateforme peut nécessiter des versions compatibles de PyTorch et d’OpenCV ; elle n’est pas présentée comme déjà vérifiée. Les tests emploient des données synthétiques temporaires, sans télécharger de vidéo, d’annotation ou de modèle.
 
-## Refaire la vidéo V2 depuis la V1 vérifiée
+## Produire la livraison retenue : référence + hypothèses train à vérifier
 
-Récupérer séparément :
+Récupérer la vidéo source native, le dossier V1 **complet et vérifié** et les trois dossiers de preuves de validation. Le dossier V1 doit notamment contenir tous les TXT, la vidéo avec superposition, les CSV, `MANIFESTE.json`, `VERIFICATION.json` et son audit. Un petit ZIP destiné à lire les résultats ne remplace pas forcément ce dossier de travail.
 
-1. La **vidéo source originale**, pas la vidéo avec superposition.
-2. Le **dossier de travail V1 complet et vérifié** : `MANIFESTE.json`, `VERIFICATION.json`, tous ses fichiers de sortie, tous les TXT et `AUDIT_FUSION.jsonl`. Un petit ZIP de livraison ne remplace pas forcément ce dossier de travail.
-3. Le checkpoint de segmentation des déchets qui a produit cette V1. Son empreinte doit être identique ; un fichier portant simplement le même nom ne suffit pas.
-
-Les options ci-dessous utilisent des chemins d'exemple à remplacer par les fichiers récupérés. Chaque sortie doit être un nouveau dossier.
+Les commandes utilisent des chemins d’exemple à remplacer. Chaque sortie doit être un nouveau dossier :
 
 ```bash
-python refine_video.py \
+python finalize_guard_only.py \
   --baseline /chemin/absolu/vers/V1_complete \
   --source /chemin/absolu/vers/video_source.AVI \
-  --litter-model /chemin/absolu/vers/best.pt \
-  --tile-size 640 --tile-overlap 0.25 \
-  --imgsz 960 --conf 0.15 --device auto \
-  --out /chemin/absolu/vers/nouveau_resultat_V2
+  --rejection-report /chemin/absolu/vers/VALIDATION_TILES640/METRICS.json \
+  --rejection-report /chemin/absolu/vers/VALIDATION_SELECTIVE/SELECTION.json \
+  --rejection-report /chemin/absolu/vers/VALIDATION_CONSENSUS/SELECTION.json \
+  --out /chemin/absolu/vers/nouvelle_livraison_corrigee
 
-python verify_refinement.py \
-  --delivery /chemin/absolu/vers/nouveau_resultat_V2
+python verify_guard_only.py \
+  --delivery /chemin/absolu/vers/nouvelle_livraison_corrigee
 ```
 
-La taille de tuile doit correspondre au résultat de validation retenu. La commande 640 décrit la première configuration du protocole ; ne pas la présenter comme meilleure tant que la comparaison n'est pas terminée. Le seuil `--conf` doit rester identique à celui des masques globaux V1 réutilisés. Le programme refuse un mélange de seuils incompatible.
+Après vérification, créer le paquet destiné au groupe :
 
-`--max-frames 150` permet un pilote. Ce résultat porte alors la mention de source partielle et ne peut pas être confondu avec la livraison complète. Pour la vidéo complète, omettre cette option ou mettre zéro.
+```bash
+python package_guard_video.py \
+  --run /chemin/absolu/vers/nouvelle_livraison_corrigee \
+  --notice docs/NOTICE_EQUIPE_GABARIT_V2.txt \
+  --code . \
+  --out /chemin/absolu/vers/nouveau_paquet.zip
+```
 
-## Refaire d'abord la référence V1
+Le paquet et son reçu doivent être nouveaux. Le script contrôle les empreintes des données et des trois expériences rejetées avant la création, puis relit chaque entrée du ZIP.
 
-Récupérer le dossier de rails contenant `SOURCE_ET_PARAMETRES.json`, `AXE_ET_LIMITES.csv` et `FRAMES.csv`, la vidéo native et les deux checkpoints de **segmentation d'instances** : public et déchets. Les poids de détection avec rectangles seuls ne conviennent pas.
+Cette étape ne charge pas de nouveau réseau et ne refait pas le suivi. Les observations, coordonnées, identifiants et lignes CSV retenues restent ceux de V1. La règle de vérification retire seulement les hypothèses train concernées de la liste principale et conserve leurs masques complets dans les fichiers à vérifier.
+
+`--max-frames 150` permet un pilote ; le résultat est déclaré partiel. Omettre cette option pour traiter toute la vidéo. Le temps de ce retraitement ne mesure pas la vitesse de la détection d’origine.
+
+**Les preuves expérimentales gardent les chemins des entrées qui ont réellement servi.** Le programme vérifie ces fichiers et leurs empreintes, y compris les caches de validation. Copier seulement trois rapports JSON sur une autre machine ne suffit donc pas. `--source` autorise une copie identique de la vidéo par SHA ; cela ne relocalise pas automatiquement les autres preuves. Pour exploiter les résultats sur un autre ordinateur, préférer le paquet final et son lecteur. Reproduire les calculs exige une préparation documentée des données et de leurs preuves locales.
+
+## Refaire la référence V1
+
+Récupérer le dossier de rails contenant `SOURCE_ET_PARAMETRES.json`, `AXE_ET_LIMITES.csv` et `FRAMES.csv`, la vidéo native et deux checkpoints de **segmentation d’instances** : public et déchets. Des poids de détection avec rectangles seuls ne conviennent pas.
 
 ```bash
 python infer_gabarit_2d.py \
@@ -58,7 +81,7 @@ python infer_gabarit_2d.py \
 python verify_gabarit_2d.py --delivery /chemin/absolu/vers/nouvelle_V1
 ```
 
-L'option `--source` permet d'utiliser une copie locale de la vidéo sur un autre ordinateur. L'empreinte de cette vidéo doit toujours correspondre à la source du CSV de rails. Le code publié importe `rail_io.py` directement et ne nécessite plus l'ancienne option `--legacy-code`.
+`--device auto` utilise MPS s’il est disponible, sinon CPU. Une demande explicite de MPS indisponible échoue clairement. La copie publiée importe `rail_io.py` localement ; elle ne nécessite pas l’ancien dossier de rendu privé.
 
 ## Préparer et entraîner les déchets
 
@@ -82,9 +105,9 @@ Ne pas utiliser `--rebuild` sur les données gelées d'une expérience. Une nouv
 
 Les annotations COCO d'origine sont conservées pour l'évaluation : certaines images ont plusieurs contours pour le même objet. La conversion utilisée pour l'entraînement YOLO peut introduire une liaison entre composantes ; l'évaluation dédiée ne doit pas prendre cette approximation pour la référence géométrique d'origine.
 
-## Reproduire la comparaison des tuiles
+## Rejouer les expériences rejetées
 
-Il faut le checkpoint exact de l'expérience, le dataset préparé gelé et le dossier d'évaluation globale VAL avec les prédictions natives, son manifeste et ses empreintes. Les chemins et dimensions doivent correspondre aux preuves présentes dans ces fichiers ; ce script expérimental refuse des copies remappées arbitrairement.
+Ces commandes servent à examiner le travail de recherche, **pas à recommander les réglages testés**. Le checkpoint, la grille et les critères sont gelés pour ces expériences. Les données et le dossier d’évaluation globale VAL doivent correspondre exactement à leurs preuves ; le script n’accepte pas discrètement un autre modèle ou un autre split.
 
 ```bash
 python evaluate_tiled_validation.py \
@@ -92,25 +115,20 @@ python evaluate_tiled_validation.py \
   --baseline-evaluation /chemin/absolu/vers/VALIDATION_TACO_960_B1 \
   --model /chemin/absolu/vers/best.pt \
   --tile-size 640 --device auto \
-  --out /chemin/absolu/vers/nouvelle_validation_tuiles
+  --out /chemin/absolu/vers/VALIDATION_TILES640
+
+python evaluate_selective_validation.py \
+  --prior-validation /chemin/absolu/vers/VALIDATION_TILES640 \
+  --out /chemin/absolu/vers/VALIDATION_SELECTIVE
+
+python evaluate_consensus_validation.py \
+  --prior-validation /chemin/absolu/vers/VALIDATION_TILES640 \
+  --rejected-selective /chemin/absolu/vers/VALIDATION_SELECTIVE/SELECTION.json \
+  --out /chemin/absolu/vers/VALIDATION_CONSENSUS
 ```
 
-Le cache des prédictions de tuiles permet de reprendre une exécution inachevée avec `--resume`, seulement si les paramètres et toutes les empreintes correspondent. Une exécution terminée n'est pas écrasée. `--prepare-only` prépare les preuves et les annotations de référence sans lancer le modèle.
+La première commande effectue l’inférence des tuiles. Les deux suivantes réutilisent son cache sur CPU, sans nouveau réseau. Chaque protocole est écrit avant les métriques. Un rapport sans configuration admissible contient `selected_config: null` ; il ne faut pas contourner ce résultat. Les rapports originaux sont conservés, sans réécriture pour faire apparaître un gain.
 
-Le script ne doit pas être modifié pour accepter discrètement un autre checkpoint : une nouvelle expérience nécessite un protocole distinct. La comparaison des tuiles ne lit aucun fichier d'image ou d'annotation du test final.
+`refine_video.py` permet de reconstruire la vidéo expérimentale avec toutes les tuiles, à partir de V1, du modèle de déchets et des options `--tile-size 640 --tile-overlap 0.25 --imgsz 960 --conf 0.15`. Cette vidéo a produit plus de contours, mais ne représente pas la livraison retenue.
 
-## Préparer un paquet vérifié
-
-La V2 complète doit avoir passé `verify_refinement.py`. Il faut aussi `METRICS.json` et son voisin `EVALUATION_MANIFEST.json` issus de la comparaison admissible : le paquet vérifie leur correspondance.
-
-Le paquet expérimental est assemblé sur l'ordinateur où ses entrées gelées sont encore vérifiables. Copier les JSON de validation sur une autre machine ne réécrit pas leurs chemins et ne suffit pas à recréer leurs preuves. Le déplacement de la vidéo permis par `--source` concerne l'inférence V1/V2 ; il ne constitue pas une relocalisation automatique de tous les manifestes de validation. Pour simplement exploiter les résultats, récupérer le paquet déjà vérifié et utiliser ses CSV/TXT avec le lecteur.
-
-```bash
-python package_refinement.py \
-  --run /chemin/absolu/vers/nouveau_resultat_V2 \
-  --validation-report /chemin/absolu/vers/validation/METRICS.json \
-  --notice docs/NOTICE_EQUIPE_GABARIT_V2.txt \
-  --code . --out /chemin/absolu/vers/nouveau_paquet_V2.zip
-```
-
-Les notices accompagnent les CSV pour éviter de confondre le score réseau avec une erreur vraie, une intersection 2D avec un obstacle physique, ou une hypothèse mise à vérifier avec une voie libre.
+Les scripts de préparation des paquets refusent les sorties incomplètes ou dont les empreintes ne correspondent pas. La vidéo et les données de partage restent hors Git.

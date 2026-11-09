@@ -1,4 +1,4 @@
-# Lire les sorties V2
+# Lire la livraison retenue
 
 ## Une frame, un temps, une grille
 
@@ -16,11 +16,11 @@ Pour joindre deux fichiers, utiliser `video_id` + `frame_index` et vérifier le 
 axe_x = (limite_gauche_x + limite_droite_x) / 2
 ```
 
-Les lignes invalides et les séparations entre segments sont conservées. Les zones non observées ne deviennent pas un couloir confirmé. En V2 complète, le fichier des rails est identique octet pour octet à celui de la référence V1.
+Les lignes invalides et les séparations entre segments sont conservées. Les zones non observées ne deviennent pas un couloir confirmé. Dans la livraison complète retenue, le fichier des rails est identique octet pour octet à celui de la référence V1.
 
 ## Objets et contours
 
-`OBJETS.csv` contient uniquement les observations retenues dont le masque recoupe la partie observée du couloir. Un même objet peut produire plusieurs observations successives. `track_id` est un identifiant d'association temporelle, pas une identité certaine ; une observation peut ne pas encore avoir de piste confirmée.
+`OBJETS.csv` contient uniquement les observations retenues dont le masque recoupe la partie observée du couloir. Les observations retenues, identifiants et suivis sont conservés depuis V1. Aucun objet issu des vues rapprochées rejetées n’est ajouté. Un même objet peut produire plusieurs observations successives. `track_id` est un identifiant d'association temporelle, pas une identité certaine ; une observation peut ne pas encore avoir de piste confirmée.
 
 Deux géométries sont conservées séparément :
 
@@ -29,7 +29,7 @@ Deux géométries sont conservées séparément :
 
 Un rectangle de détection n'est jamais présenté comme un contour réel. Les composantes disjointes et les trous sont préservés avec `component_id`, `parent_contour_id`, `is_hole` et `depth`. Utiliser le lecteur fourni pour reconstruire ces géométries, plutôt que de relier tous les points en un seul polygone.
 
-Chaque TXT est un document JSON UTF-8, et non une annotation YOLO à cinq colonnes. Une frame sans objet contient une liste `objects` vide. En V2, `quarantined_predictions` contient les hypothèses à examiner séparément.
+Chaque TXT est un document JSON UTF-8, et non une annotation YOLO à cinq colonnes. Une frame sans objet contient une liste `objects` vide. Dans le format avec vérification, `quarantined_predictions` contient les hypothèses à examiner séparément.
 
 ```python
 from lire_contours import load_frame, object_masks

@@ -102,7 +102,7 @@ def load_frame(frame_file):
     with Path(frame_file).open(encoding="utf-8") as handle:
         frame = json.load(handle, object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
     _mapping(frame, "frame")
-    if _int(frame.get("schema_version"), "schema_version", 1) not in {1, 2} or frame.get("processing_status") != "ok":
+    if _int(frame.get("schema_version"), "schema_version", 1) not in {1, 2, 3} or frame.get("processing_status") != "ok":
         raise ValueError("Schéma non pris en charge ou frame non traitée correctement")
     _text(frame.get("video_id"), "video_id")
     _int(frame.get("frame_index"), "frame_index")
