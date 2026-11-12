@@ -1,4 +1,4 @@
-##### Requis pour que tout fonctionne #####
+# Requis pour que tout fonctionne
 
     - la vidéo que l'on veut annotée (.avi) est dans le dossier video
     - les fichiers extracts_and_label_yoloe.py et make_video.py sont à la racine (dans le dossier général object_detection_yolo26)
