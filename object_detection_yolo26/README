@@ -59,3 +59,11 @@ C:.
 
     python extract_and_label.py --classes 6 21 --extra "table" --model yolo26m.pt --conf 0.7 --min-area 0.005 --imgsz 960 --frames 1000 --out dataset_yoloe_precis
     python make_video.py --dataset dataset_yoloe_precis --out video_yoloe_precis.mp4
+
+
+# Outputs :
+Dataset avec 2 dossiers (images et labels) qui contiennent toutes les frames:
+    Dans images : nom_de_l_image.jpg
+    Dans labels : nom_de_l_image.txt
+        Contient les labels des objets détectés par frame, 1ère colonne=la classe de l'objet, les 4 autres colonnes=position en pixels des coins de la box autour de l'objet
+un fichier classes.txt qui donne le nom de la classe correpondant à son id (exemple: 0 person, 1 bicycle, 2 car, ...)
