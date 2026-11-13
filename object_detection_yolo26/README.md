@@ -74,8 +74,10 @@ C:.
 
 
 # Outputs :
-- Dataset avec 2 dossiers (images et labels) qui contiennent toutes les frames:
-    - Dans images : nom_de_l_image.jpg
-    - Dans labels : nom_de_l_image.txt
-      Contient les labels des objets détectés par frame, 1ère colonne=la classe de l'objet, les 4 autres colonnes=position en pixels des coins de la box autour de l'objet
-- un fichier classes.txt qui donne le nom de la classe correpondant à son id (exemple: 0 person, 1 bicycle, 2 car, ...)
+Dataset avec 2 dossiers (images et labels) qui contiennent toutes les frames:
+
+- Dans images : nom_de_l_image.jpg
+- Dans labels : nom_de_l_image.txt
+Contient les labels des objets détectés par frame, 1ère colonne=la classe de l'objet, les 4 autres colonnes=position en pixels des coins de la box autour de l'objet
+
+un fichier classes.txt qui donne le nom de la classe correpondant à son id (exemple: 0 person, 1 bicycle, 2 car, ...)
