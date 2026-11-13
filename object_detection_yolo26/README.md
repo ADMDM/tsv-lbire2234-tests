@@ -43,18 +43,18 @@ C:.
 
 # Les 80 classes COCO (id : nom)
 
-Personne et transport : 0 person, 1 bicycle, 2 car, 3 motorcycle, 4 airplane, 5 bus, 6 train, 7 truck, 8 boat
-Mobilier urbain : 9 traffic light, 10 fire hydrant, 11 stop sign, 12 parking meter, 13 bench
-Animaux : 14 bird, 15 cat, 16 dog, 17 horse, 18 sheep, 19 cow, 20 elephant, 21 bear, 22 zebra, 23 giraffe
+- Personne et transport : 0 person, 1 bicycle, 2 car, 3 motorcycle, 4 airplane, 5 bus, 6 train, 7 truck, 8 boat
+- Mobilier urbain : 9 traffic light, 10 fire hydrant, 11 stop sign, 12 parking meter, 13 bench
+- Animaux : 14 bird, 15 cat, 16 dog, 17 horse, 18 sheep, 19 cow, 20 elephant, 21 bear, 22 zebra, 23 giraffe
     
-Accessoires : 24 backpack, 25 umbrella, 26 handbag, 27 tie, 28 suitcase
-Sport : 29 frisbee, 30 skis, 31 snowboard, 32 sports ball, 33 kite, 34 baseball bat, 35 baseball glove, 36 skateboard, 37 surfboard, 38 tennis racket
-Cuisine et table : 39 bottle, 40 wine glass, 41 cup, 42 fork, 43 knife, 44 spoon, 45 bowl
-Nourriture : 46 banana, 47 apple, 48 sandwich, 49 orange, 50 broccoli, 51 carrot, 52 hot dog, 53 pizza, 54 donut, 55 cake
-Maison : 56 chair, 57 couch, 58 potted plant, 59 bed, 60 dining table, 61 toilet
-Électronique : 62 tv, 63 laptop, 64 mouse, 65 remote, 66 keyboard, 67 cell phone
-Électroménager : 68 microwave, 69 oven, 70 toaster, 71 sink, 72 refrigerator
-Divers : 73 book, 74 clock, 75 vase, 76 scissors, 77 teddy bear, 78 hair drier, 79 toothbrush
+- Accessoires : 24 backpack, 25 umbrella, 26 handbag, 27 tie, 28 suitcase
+- Sport : 29 frisbee, 30 skis, 31 snowboard, 32 sports ball, 33 kite, 34 baseball bat, 35 baseball glove, 36 skateboard, 37 surfboard, 38 tennis racket
+- Cuisine et table : 39 bottle, 40 wine glass, 41 cup, 42 fork, 43 knife, 44 spoon, 45 bowl
+- Nourriture : 46 banana, 47 apple, 48 sandwich, 49 orange, 50 broccoli, 51 carrot, 52 hot dog, 53 pizza, 54 donut, 55 cake
+- Maison : 56 chair, 57 couch, 58 potted plant, 59 bed, 60 dining table, 61 toilet
+- Électronique : 62 tv, 63 laptop, 64 mouse, 65 remote, 66 keyboard, 67 cell phone
+- Électroménager : 68 microwave, 69 oven, 70 toaster, 71 sink, 72 refrigerator
+- Divers : 73 book, 74 clock, 75 vase, 76 scissors, 77 teddy bear, 78 hair drier, 79 toothbrush
 
 
 # Paramètres de make_video :
@@ -74,8 +74,8 @@ Divers : 73 book, 74 clock, 75 vase, 76 scissors, 77 teddy bear, 78 hair drier, 
 
 
 # Outputs :
-Dataset avec 2 dossiers (images et labels) qui contiennent toutes les frames:
-    Dans images : nom_de_l_image.jpg
-    Dans labels : nom_de_l_image.txt
-        Contient les labels des objets détectés par frame, 1ère colonne=la classe de l'objet, les 4 autres colonnes=position en pixels des coins de la box autour de l'objet
-un fichier classes.txt qui donne le nom de la classe correpondant à son id (exemple: 0 person, 1 bicycle, 2 car, ...)
+- Dataset avec 2 dossiers (images et labels) qui contiennent toutes les frames:
+    - Dans images : nom_de_l_image.jpg
+    - Dans labels : nom_de_l_image.txt
+      Contient les labels des objets détectés par frame, 1ère colonne=la classe de l'objet, les 4 autres colonnes=position en pixels des coins de la box autour de l'objet
+- un fichier classes.txt qui donne le nom de la classe correpondant à son id (exemple: 0 person, 1 bicycle, 2 car, ...)
