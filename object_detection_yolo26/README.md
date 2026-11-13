@@ -19,15 +19,24 @@ C:.
 # Paramètres modifiables de extract_and_label_yoloe dans le terminal :
 
 --video = Chemin du .avi, (par défaut : le premier .avi du dossier video)"
+
 --frames = Nombre de frames à extraire, (par défaut : 180)
+
 --classes = Classes COCO pour YOLO26 (noms anglais ou numéros), (par défaut = tous les humains, véhicules, animaux)
+
 --extra = Objets pour YOLOE, en anglais et entre guillemets s\'ils ont plusieurs mots (ex : "utility pole" "traffic sign")', 
 (par défaut="utility pole", "electricity pylon", "traffic sign", "garbage can", "boxes", "traffic light", "railway signal", "level crossing barrier", "scaffolding")
+
 --model = modèle pré-entrainé utilisé, (par défaut="yolo26m.pt")
+
 --model-extra = modèle d'objets décrits par du texte, (par défaut="yoloe-26m-seg.pt")
+
 --conf" = Seuil de confiance YOLO26 (plus haut = moins de faux positifs), (par défaut = 0.6)
+
 --conf-extra = Seuil de confiance YOLOE, normalement les scores en vocabulaire ouvert sont plus bas, à ajuster en regardant la vidéo, (par défaut = 0.4)
+
 --min-area = Surface minimale d'une boîte en fraction de l'image (ex : 0.001 = 0,1 %%), (par défaut = 0.001)
+
 --imgsz = Taille/résolution d'analyse (ex : 960 ou 1280), (par défaut = 640)
 --out = Nom du dossier de sortie dans le dossier datasets, (par défaut ="dataset_yoloe")
 
@@ -50,8 +59,11 @@ Divers : 73 book, 74 clock, 75 vase, 76 scissors, 77 teddy bear, 78 hair drier, 
 
 # Paramètres de make_video :
 --dataset = nom du dataset créé par extract_and_label.py, (par défaut="dataset_yoloe")
+
 --video = vidéo d'origine (pour lire sa cadence)
+
 --fps = cadence de la vidéo de sortie
+
 --out = nom de la vidéo de sortie, (par défaut="video_yoloe_annotee.mp4")
 
 
