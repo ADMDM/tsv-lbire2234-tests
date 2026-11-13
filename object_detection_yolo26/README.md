@@ -4,16 +4,17 @@
 - les fichiers extracts_and_label_yoloe.py et make_video.py sont à la racine (dans le dossier général object_detection_yolo26)
 - les dossiers datasets et video_annotees sont présents ou apparraissent la première fois que l'on fait tourner le code
 
-C:.
-│   extract_and_label_yoloe.py
-│   Instructions.txt
-│   make_video.py
-│   
-├───datasets
-├───video
-│       03383_Vides of track 1_MOV_0071_20170102ok.AVI
-│       
-└───video_annotees
+#
+    C:.
+    │   extract_and_label_yoloe.py
+    │   Instructions.txt
+    │   make_video.py
+    │   
+    ├───datasets
+    ├───video
+    │       03383_Vides of track 1_MOV_0071_20170102ok.AVI
+    │       
+    └───video_annotees
 
 
 # Paramètres modifiables de extract_and_label_yoloe dans le terminal :
