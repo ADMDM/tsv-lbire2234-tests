@@ -1,6 +1,7 @@
 """
-Recrée une vidéo à partir des frames sauvegardées (dataset/images) en dessinant
-les boîtes lues dans dataset/labels.
+Recrée une vidéo à partir des frames d'un dataset (datasets/<nom>/images) en dessinant
+les boîtes lues dans datasets/<nom>/labels (créés par extract_format.py puis object_label.py).
+Si le dataset ne contient que des labels (fichier source.txt), les images sont lues dans le dataset source.
 
 Utilisation (depuis Projectv2) :
     python make_video.py                 # durée réelle (≈ 1 image par seconde ici)
@@ -15,19 +16,21 @@ import cv2
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dataset", type=str, default="dataset_yoloe", help="nom du dataset créé par extract_and_label.py")
+    parser.add_argument("--dataset", type=str, default="dataset")
     parser.add_argument("--video", type=str, default=None, help="vidéo d'origine (pour lire sa cadence)")
     parser.add_argument("--fps", type=float, default=None, help="cadence de la vidéo de sortie")
-    parser.add_argument("--out", type=str, default="video_yoloe_annotee.mp4", help="nom de la vidéo de sortie")
+    parser.add_argument("--out", type=str, default="video_annotee.mp4")
     args = parser.parse_args()
 
-    base = Path(__file__).resolve().parent
-    dataset_dir = base / "datasets" / args.dataset   # dataset créé par extract_and_label.py
-    out_dir = base / "video_annotees"                # toutes les vidéos de sortie vont ici
+    base = Path('.')
+    dataset_dir = base /"r:/preprocessing/datasets"   # dataset créé par object_label.py
+    out_dir = base / "video_annotees"                 # toutes les vidéos de sortie vont ici
     out_dir.mkdir(exist_ok=True)
-    img_dir = dataset_dir / "images"
     lbl_dir = dataset_dir / "labels"
-    images = sorted(img_dir.glob("*.jpg"))
+    img_dir = dataset_dir / "images"
+    if (dataset_dir / "source.txt").exists():        # dataset de labels seuls : images dans le dataset source
+        img_dir = base / "datasets" / (dataset_dir / "source.txt").read_text().strip() / "images"
+    images = sorted(p for p in img_dir.glob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
     if not images:
         raise FileNotFoundError(f"Aucune image dans {img_dir}")
 
@@ -47,7 +50,7 @@ def main():
             fps_out = 1.0
     print(f"Vidéo de sortie : {len(images)} images à {fps_out:.2f} fps = {len(images) / fps_out:.1f} s")
 
-    # noms des classes (écrits par extract_and_label.py)
+    # noms des classes (écrits par object_label.py)
     names = {}
     classes_file = dataset_dir / "classes.txt"
     if classes_file.exists():
