@@ -2,45 +2,48 @@
 
 ## Paramètres modifiables de extract_format dans la commande de lancement :
 
---video : nom de fichier (cherché dans video/) ou chemin. Par défaut : la 1re du dossier video"
+--video : nom de fichier. Par défaut : la 1ère vidéo du dossier video
 
---out ="Nom du dossier créé dans datasets/ (par défaut : nom de la vidéo)"
+--out = Nom du dossier créé dans le dossier datasets. Par défaut : nom de la vidéo
 
---step = Garde 1 frame sur STEP (6 = on divise le nombre de frames par 6)"
+--step = Garde 1 frame sur STEP. Par défaut : 6, c'est-à-dire on divise le nombre de frames par 6.
 
---frames ="Alternative à --step : nombre total de frames voulu, réparties sur toute la vidéo"
+--frames = Alternative à --step : nombre total de frames voulu, réparties sur toute la vidéo
 
---size ="Format des images : original (le plus élevé, défaut), vga, hd, fhd, 4k, LARGEURxHAUTEUR..."
+--size = Format des images : original, vga, hd, fhd, 4k, LARGEURxHAUTEUR. Par défaut : original (le plus élevé disponnible)
 
---ext = "Format de fichier des images (png = sans perte mais beaucoup plus lourd)"
+--ext = Format de fichier des images. Par défaut : .jpg
 
---jpg-quality = "Qualité JPEG (1-100)
+--jpg-quality = Compression / Qualité JPEG conservée de 1 à 100. Par défaut : 95
 
---overwrite = "Si le dossier de sortie contient déjà des frames : les supprimer (avec leurs labels)"
+--overwrite = Si le dossier de sortie contient déjà des frames : les supprimer (avec leurs labels)
 
-## Paramètres modifiables de object_label daans la commande de lancement :
+## Paramètres modifiables de object_label dans la commande de lancement :
 
---dataset = Nom du dossier dans datasets/ contenant images/ (créé par extract_format.py)
+--dataset = Nom du dossier dans datasets/ contenant images/
 
---out" = Dossier de sortie dans datasets/ (par défaut : le même que --dataset)
+--out" = Dossier de sortie dans datasets/. Par défaut : le même que --dataset
 
---classes = Classes COCO pour YOLO26 (noms anglais ou numéros)
+--classes = Classes COCO pour YOLO26 (noms anglais ou numéros).
+Par défaut : "person", "bicycle", "car", "motorcycle", "bus", "truck", "chair", 
+             "cat", "dog", "horse", "sheep", "cow", "traffic light", "umbrella"
 
---extra = Objets pour YOLOE, en anglais et entre guillemets s'ils ont plusieurs mots (ex : "utility pole" "traffic sign")
+--extra = Objets pour YOLOE, en anglais et entre guillemets s'ils ont plusieurs mots (ex : "utility pole" "traffic sign"). 
+Par défaut : "utility pole", "electricity pylon tower", "pylon", "traffic sign", "railway signal", "level crossing barrier", "awning", "wooden box"
 
 --no-extra = Désactive YOLOE, utilise YOLO26 (COCO) seulement
 
---model = Poids YOLO26 (COCO)
+--model = Poids YOLO26 (COCO). Par défaut : yolo26m.pt
 
---model-extra = yoloe-26m-seg.pt (Poids YOLOE-26)
+--model-extra = Poids YOLOE-26. Par défaut : yoloe-26m-seg.pt 
 
---conf = "Seuil de confiance YOLO26 (plus haut = moins de faux positifs)
+--conf = "Seuil de confiance YOLO26 (plus haut = moins de faux positifs). Par défaut : 0.6
 
---conf-extra = Seuil de confiance YOLOE (les scores en vocabulaire ouvert sont plus bas : "à ajuster en regardant la vidéo annotée)
+--conf-extra = Seuil de confiance YOLOE (les scores en vocabulaire ouvert sont plus bas : "à ajuster en regardant la vidéo annotée). Par défaut : 0.4
 
---min-area = Surface minimale d'une boîte, en fraction de l'image (ex : 0.001 = 0,1 %%)
+--min-area = Surface minimale d'une boîte, en fraction de l'image. Par défaut : 0.001 = 0,1 %%
 
---imgsz = Taille d'analyse (ex : 960 ou 1280), default=640
+--imgsz = Taille d'analyse (ex : 960 ou 1280). Par défaut = 960
 
 
 ## Les 80 classes COCO (id : nom)
@@ -60,23 +63,24 @@
 
 
 # Paramètrespour make_video :
---dataset = nom du dataset créé par extract_and_label.py, (par défaut="dataset_yoloe")
+--dataset = nom du dataset créé par extract_and_label.py. Par défaut = "dataset"
 
 --video = vidéo d'origine (pour lire sa cadence)
 
 --fps = cadence de la vidéo de sortie
 
---out = nom de la vidéo de sortie, (par défaut="video_yoloe_annotee.mp4")
+--out = nom de la vidéo de sortie. Par défaut = "video_annotee.mp4"
 
 
 # Exemple de commande pour modifier le script si d'autres paramètres sont souhaités :
 
-    python object_label.py --dataset video2 --classes 6 21 --extra "table" --model yolo26m.pt --conf 0.7 --min-area 0.005 --imgsz 960 --frames 1000 --out dataset_yoloe_precis
+    python extract_and_label.py --video video\03676_9_SOS_0123_20170109ok.avi --classes 6 21 --extra "table" --model yolo26m.pt --conf 0.7 --min-area 0.005 --imgsz 960 --frames 1000 --out dataset_yoloe_precis
     python make_video.py --dataset dataset_yoloe_precis --out video_yoloe_precis.mp4
 
 Autre exemple
 
-    python extract_format.py --video 03676_9_SOS_0123_20170109ok.avi --out video2
+    python extract_format.py --video 03676_9_SOS_0123_20170109ok.avi --out video2 --step 3 --size vga --ext png
+
     python object_label.py --dataset video2
     python object_label.py --dataset video2 --out video2_conf07 --conf 0.7
     python make_video.py --dataset video2_conf07 --out video2_conf07.mp4
