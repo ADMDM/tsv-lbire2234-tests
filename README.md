@@ -1,41 +1,46 @@
-# Data_science_project_LBIRE2234
+# Projet TSV — LBIRE2234
 
-L'objectif est de ...
+Code partagé du projet de détection ferroviaire et de gabarit.
 
-Le répertoire est sous-divisé en XX fichiers qui contiennent chacuns les différentes parties utiles du code.
+## Détection des rails et gabarit 2D — DeepLab
 
-# images_preprocessing
-Ce fichier permet de ...
-Il dépent des fichiers et données suivant : ...
-Il contient les fonctions ...
+**[Ouvrir le guide unique](detection_rails_et_gabarit_2d/README.md)**
 
-# rails_detection
-Ce fichier permet de ...
-Il dépent des fichiers et données suivant : ...
-Il contient les fonctions ...
+Cette contribution est regroupée dans `detection_rails_et_gabarit_2d/` :
+segmentation des deux limites des rails, lissage, localisation GPS et réseau,
+objets dans le couloir, vidéos de présentation et exports CSV.
 
-# main
-Remet ensemble les différentes parties de code
+- Un lanceur : `lancer.py`.
+- Un guide : `README.md`.
+- Un fichier de dépendances : `pyproject.toml`.
+- Les fonctions sont rangées dans `src/` ; leurs contrôles dans `tests/`.
 
-## Détection du couloir et de l’axe médian — DeepLabV3+
+Depuis ce dossier, après installation et configuration des chemins locaux :
 
-Le dossier [rails_deeplab/](rails_deeplab/README.md) contient le pipeline de segmentation de la voie parcourue, les tests, les configurations, les résultats agrégés et les exports destinés à l’équipe gabarit. Il complète les autres parties du projet sans modifier leurs programmes.
+```sh
+make check PYTHON=.venv/bin/python
+make all PYTHON=.venv/bin/python
+```
 
-- [Installer et exécuter le programme](rails_deeplab/docs/DEMARRER.md) — commencer par `cd rails_deeplab`.
-- [Comprendre la méthode et ego-path](rails_deeplab/docs/METHODE.md).
-- [Lire les résultats et leurs limites](rails_deeplab/docs/RESULTATS.md).
-- [Comprendre les CSV pour le gabarit](rails_deeplab/docs/INTERFACE_GABARIT.md).
-- [Intégration dans ce dépôt et fichiers à récupérer séparément](rails_deeplab/docs/INTEGRATION_GROUPE.md).
+Les vidéos, poids, annotations et GPS de cette contribution se récupèrent
+séparément dans le partage du groupe. Aucun de ces fichiers n'est ajouté par
+la version compacte. Les anciens dossiers `rails_deeplab/`, `gabarit_2d/` et le
+ZIP de code redondant sont remplacés par le dossier unique. Leur état antérieur
+reste disponible dans l'historique, au commit
+[`810f397`](https://github.com/MarieColignon/Data_science_project_LBIRE2234/tree/810f397741f34b154fbd70e40d3a1ac17441d1be).
 
-Les vidéos, annotations réelles, données GPS et poids entraînés sont conservés dans l’espace de partage autorisé du groupe, hors Git. Les chiffres documentés correspondent au bilan du 18 octobre 2026 ; cette intégration du code ne constitue pas un nouvel entraînement.
+## Autres contributions du groupe
 
-## Objets dans le couloir — gabarit 2D
+Les programmes de ces dossiers sont conservés :
 
-Le dossier [gabarit_2d/](gabarit_2d/README.md) fournit la segmentation des objets qui recoupent le couloir observé, les exports CSV/TXT et leurs vérificateurs. **La livraison retenue conserve la détection de référence et place à vérifier deux hypothèses « train » ambiguës.** Les rails et l’axe médian sont conservés à l’identique.
+- [YOLO26](YOLO26/) : autre contribution de détection des rails.
+- [Prétraitement et détection d'objets](preprocessing%2Bobject_detection_yolo26/README.md).
+- [SegFormer](segformer/README.md).
+- [Évolution de la végétation](Evolution/README.txt).
+- [Gabarit](gabarit/) et [application / sorties](outputs/).
+- [Standards ferroviaires africains](standards_ferroviaires_afrique.csv).
 
-- [Lire les CSV et les contours TXT](gabarit_2d/docs/INTERFACE_GABARIT.md).
-- [Installer et reproduire](gabarit_2d/docs/REPRODUIRE.md).
-- [Comprendre les scripts](gabarit_2d/docs/CODE.md) et [le protocole de validation](gabarit_2d/docs/VALIDATION.md).
-- [Résultats vérifiés et 25 réglages expérimentaux non retenus](gabarit_2d/docs/RESULTATS_VALIDATION.md).
-
-Les vues rapprochées et les deux variantes de filtrage n’ont pas satisfait les critères de validation ; aucun gain sur les petits objets n’est annoncé. La vidéo corrigée contient 5 308 frames et le paquet conserve les hypothèses mises à vérifier. Un recouvrement dans l’image ne suffit pas à confirmer un danger physique. Les vidéos, données réelles et poids restent dans le partage autorisé du groupe, hors Git.
+Les sorties des deux méthodes de rails doivent être comparées sur les mêmes
+images, horodatages et coordonnées. Les résultats de développement DeepLab ne
+constituent pas une mesure du gain de leur fusion. Le recouvrement d'un objet
+dans un couloir 2D ne suffit pas à confirmer une collision en 3D.

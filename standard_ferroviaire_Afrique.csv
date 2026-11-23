@@ -1,0 +1,55 @@
+pays,code_iso3,region,nb_ecartements,ecartement_1_mm,type_voie_1,ecartement_2_mm,type_voie_2,ecartement_3_mm,type_voie_3,sources
+Maroc,MAR,Afrique du Nord,1,1435,Voie normale,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Algérie,DZA,Afrique du Nord,1,1435,Voie normale,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Tunisie,TUN,Afrique du Nord,2,1000,Voie métrique,1435,Voie normale,,,railway_source_book ; railsmap
+Libye,LBY,Afrique du Nord,0,,,,,,,railway_source_book ; carte du cahier des charges
+Égypte,EGY,Afrique du Nord,1,1435,Voie normale,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Mauritanie,MRT,Afrique du Nord,1,1435,Voie normale,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Sénégal,SEN,Afrique de l'Ouest,2,1000,Voie métrique,1435,Voie normale,,,railway_source_book ; railsmap
+Mali,MLI,Afrique de l'Ouest,1,1000,Voie métrique,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Guinée,GIN,Afrique de l'Ouest,1,1435,Voie normale,,,,,railsmap
+Sierra Leone,SLE,Afrique de l'Ouest,1,1067,Voie du Cap,,,,,railsmap ; carte du cahier des charges
+Liberia,LBR,Afrique de l'Ouest,1,1435,Voie normale,,,,,railsmap ; carte du cahier des charges
+Côte d'Ivoire,CIV,Afrique de l'Ouest,1,1000,Voie métrique,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Burkina Faso,BFA,Afrique de l'Ouest,1,1000,Voie métrique,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Ghana,GHA,Afrique de l'Ouest,2,1067,Voie du Cap,1435,Voie normale,,,railsmap ; carte du cahier des charges
+Togo,TGO,Afrique de l'Ouest,1,1000,Voie métrique,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Bénin,BEN,Afrique de l'Ouest,1,1000,Voie métrique,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Nigeria,NGA,Afrique de l'Ouest,2,1067,Voie du Cap,1435,Voie normale,,,railway_source_book ; railsmap ; carte du cahier des charges
+Niger,NER,Afrique de l'Ouest,0,,,,,,,carte du cahier des charges
+Gambie,GMB,Afrique de l'Ouest,0,,,,,,,railsmap ; carte du cahier des charges
+Guinée-Bissau,GNB,Afrique de l'Ouest,0,,,,,,,railsmap ; carte du cahier des charges
+Cameroun,CMR,Afrique centrale,1,1000,Voie métrique,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Tchad,TCD,Afrique centrale,0,,,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Centrafrique,CAF,Afrique centrale,0,,,,,,,railsmap ; carte du cahier des charges
+Guinée équatoriale,GNQ,Afrique centrale,0,,,,,,,railsmap ; carte du cahier des charges
+Gabon,GAB,Afrique centrale,1,1435,Voie normale,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Congo,COG,Afrique centrale,1,1067,Voie du Cap,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+RD Congo,COD,Afrique centrale,2,1067,Voie du Cap,1000,Voie métrique,,,railsmap ; carte du cahier des charges
+Soudan,SDN,Afrique de l'Est,1,1067,Voie du Cap,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Soudan du Sud,SSD,Afrique de l'Est,0,,,,,,,railsmap
+Érythrée,ERI,Afrique de l'Est,1,950,Autre,,,,,railsmap ; carte du cahier des charges
+Éthiopie,ETH,Afrique de l'Est,1,1435,Voie normale,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Djibouti,DJI,Afrique de l'Est,1,1435,Voie normale,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Somalie,SOM,Afrique de l'Est,0,,,,,,,railsmap ; carte du cahier des charges
+Kenya,KEN,Afrique de l'Est,2,1000,Voie métrique,1435,Voie normale,,,railway_source_book ; railsmap ; carte du cahier des charges
+Ouganda,UGA,Afrique de l'Est,1,1000,Voie métrique,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Tanzanie,TZA,Afrique de l'Est,3,1000,Voie métrique,1067,Voie du Cap,1435,Voie normale,railway_source_book ; railsmap ; carte du cahier des charges
+Rwanda,RWA,Afrique de l'Est,0,,,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Burundi,BDI,Afrique de l'Est,0,,,,,,,railsmap ; carte du cahier des charges
+Afrique du Sud,ZAF,Afrique australe,2,1067,Voie du Cap,1435,Voie normale,,,railsmap ; carte du cahier des charges
+Namibie,NAM,Afrique australe,1,1067,Voie du Cap,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Botswana,BWA,Afrique australe,1,1067,Voie du Cap,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Zimbabwe,ZWE,Afrique australe,1,1067,Voie du Cap,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Zambie,ZMB,Afrique australe,1,1067,Voie du Cap,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Malawi,MWI,Afrique australe,1,1067,Voie du Cap,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Mozambique,MOZ,Afrique australe,1,1067,Voie du Cap,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Angola,AGO,Afrique australe,1,1067,Voie du Cap,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Eswatini,SWZ,Afrique australe,1,1067,Voie du Cap,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Lesotho,LSO,Afrique australe,1,1067,Voie du Cap,,,,,railsmap ; carte du cahier des charges
+Madagascar,MDG,Océan Indien,1,1000,Voie métrique,,,,,railway_source_book ; railsmap ; carte du cahier des charges
+Cap-Vert,CPV,États insulaires,0,,,,,,,railsmap
+Comores,COM,États insulaires,0,,,,,,,railsmap
+Maurice,MUS,États insulaires,0,,,,,,,railsmap
+São Tomé-et-Príncipe,STP,États insulaires,0,,,,,,,railsmap
+Seychelles,SYC,États insulaires,0,,,,,,,railsmap
