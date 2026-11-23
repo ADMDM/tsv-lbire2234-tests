@@ -1,9 +1,8 @@
 """
-DÉTECTION D'OBJETS + LABELS : lit les frames d'un dataset (créé par extract_format.py) et écrit,
-pour chaque frame, un fichier label au format YOLO.
+DÉTECTION D'OBJETS + LABELS : lit les frames d'un dataset et écrit, pour chaque frame, un fichier label au format YOLO.
 
 Détection en deux temps :
-  1. YOLO26 (COCO, par défaut yolo26m.pt)  : humains, véhicules, animaux, feux...
+  1. YOLO26 (COCO, par défaut yolo26m.pt) : humains, véhicules, animaux, feux...
   2. YOLOE-26 (vocabulaire ouvert, par défaut yoloe-26m-seg.pt) : objets décrits par du texte
      (poteaux, pylônes, panneaux, signaux ferroviaires...)
 
@@ -22,7 +21,7 @@ Avec un autre --out, seuls les labels sont écrits dans datasets/<out>/ et un fi
 indique d'où viennent les images (pas de copie) : pratique pour comparer plusieurs réglages
 ou modèles sur les mêmes frames.
 
-Utilisation (depuis Projectv2) :
+Utilisation :
     pip install -U ultralytics opencv-python
     python object_label.py --dataset video2
     python object_label.py --dataset video2 --out video2_conf07 --conf 0.7 --conf-extra 0.5
@@ -30,11 +29,7 @@ Utilisation (depuis Projectv2) :
     python object_label.py --dataset video2 --out video2_coco_seul --no-extra
     python object_label.py --dataset video2 --extra "utility pole" "traffic sign"
 
-Ensuite :
-    python make_video.py --dataset video2 --out video2.mp4
-    python evaluate.py --gt references/labels --preds video2 video2_conf07
-
-Remarque : la 1re exécution télécharge les poids YOLOE et l'encodeur de texte (connexion internet requise).
+Remarque : Pour la 1ère exécution télécharge les poids YOLOE et l'encodeur de texte, la connexion à internet est requise.
 """
 
 import argparse
@@ -48,18 +43,20 @@ from ultralytics import YOLO, YOLOE
 YOLOE_ID_START = 100  # les classes YOLOE commencent à 100 pour ne jamais entrer en conflit avec COCO
 
 # Classes COCO gardées par défaut
-DEFAULT_COCO = ["person", "bicycle", "car", "motorcycle", "bus", "train", "truck", "chair",
-                "bird", "cat", "dog", "horse", "sheep", "cow", "traffic light"]
+DEFAULT_COCO = ["person", "bicycle", "car", "motorcycle", "bus", "truck", "chair", 
+                "cat", "dog", "horse", "sheep", "cow", "traffic light", "umbrella"]
 
 # Objets décrits par du texte pour YOLOE (en anglais : l'encodeur de texte est entraîné en anglais)
 DEFAULT_EXTRA = ["utility pole", "electricity pylon tower", "pylon", "traffic sign", "railway signal",
-                 "level crossing barrier", "awning", "umbrella", "wooden box"]
+                 "level crossing barrier", "awning", "wooden box"]
 
 IMG_EXT = {".jpg", ".jpeg", ".png"}
 
 
 def resolve_coco(names_arg, model):
-    """Convertit des noms (ou numéros) COCO en identifiants."""
+    """
+    Convertit des noms (ou numéros) COCO en identifiants.
+    """
     name_to_id = {v: k for k, v in model.names.items()}
     ids = []
     for c in names_arg:
@@ -74,7 +71,9 @@ def resolve_coco(names_arg, model):
 
 
 def boxes_to_lines(boxes, id_map, min_area):
-    """Transforme des boîtes ultralytics en lignes de label YOLO (sans et avec confiance)."""
+    """
+    Transforme des boîtes ultralytics en lignes de label YOLO (sans et avec confiance).
+    """
     lines, lines_conf = [], []
     if boxes is None or len(boxes) == 0:
         return lines, lines_conf
@@ -88,14 +87,16 @@ def boxes_to_lines(boxes, id_map, min_area):
 
 
 def read_image(path):
-    """Lecture robuste aux chemins avec accents (Windows)."""
+    """
+    Lecture robuste aux chemins avec accents (Windows).
+    """
     return cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_COLOR)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Détection d'objets (YOLO26 + YOLOE-26) et écriture des labels.")
     parser.add_argument("--dataset", type=str, default=None,
-                        help="Nom du dossier dans datasets/ contenant images/ (créé par extract_format.py)")
+                        help="Nom du dossier dans datasets/ contenant images/")
     parser.add_argument("--out", type=str, default=None,
                         help="Dossier de sortie dans datasets/ (par défaut : le même que --dataset)")
     parser.add_argument("--classes", nargs="+", default=DEFAULT_COCO,
@@ -113,14 +114,16 @@ def main():
                              "à ajuster en regardant la vidéo annotée)")
     parser.add_argument("--min-area", type=float, default=0.001,
                         help="Surface minimale d'une boîte, en fraction de l'image (ex : 0.001 = 0,1 %%)")
-    parser.add_argument("--imgsz", type=int, default=640, help="Taille d'analyse (ex : 960 ou 1280)")
+    parser.add_argument("--imgsz", type=int, default=960, help="Taille d'analyse (ex : 960 ou 1280)")
     args = parser.parse_args()
 
     base = Path(__file__).resolve().parent
     datasets_dir = base / "datasets"
 
+
     # --- Dataset d'entrée ---
     available = sorted(p.name for p in datasets_dir.iterdir() if p.is_dir()) if datasets_dir.exists() else []
+    
     name = args.dataset
     if name is None:
         with_images = [n for n in available if (datasets_dir / n / "images").exists()
@@ -131,31 +134,40 @@ def main():
         else:
             raise SystemExit("Précise --dataset (dossier créé par extract_format.py). Disponibles : "
                              + (", ".join(available) or "aucun, lance d'abord extract_format.py"))
+    
     in_dir = datasets_dir / name
     if not in_dir.exists():
         raise SystemExit(f"Dataset introuvable : {in_dir}. Disponibles : {', '.join(available) or 'aucun'}")
+
 
     # les images peuvent être dans un autre dossier (si ce dataset ne contient que des labels)
     frames_name = name
     if (in_dir / "source.txt").exists():
         frames_name = (in_dir / "source.txt").read_text().strip()
+    
     frames_dir = datasets_dir / frames_name
     img_dir = frames_dir / "images"
+    
     images = sorted(p for p in img_dir.glob("*") if p.suffix.lower() in IMG_EXT)
     if not images:
         raise SystemExit(f"Aucune image dans {img_dir}. Lance d'abord extract_format.py.")
+    
     print(f"Images : {img_dir} ({len(images)} frames)")
+
 
     # --- Dossier de sortie ---
     out_name = args.out or name
     out_dir = datasets_dir / out_name
     lbl_dir = out_dir / "labels"
     lbl_conf_dir = out_dir / "labels_conf"
+
     lbl_dir.mkdir(parents=True, exist_ok=True)
     lbl_conf_dir.mkdir(parents=True, exist_ok=True)
+    
     if out_dir.resolve() != frames_dir.resolve():
         (out_dir / "source.txt").write_text(frames_name + "\n")  # make_video.py y retrouve les images
     old = list(lbl_dir.glob("frame_*.txt")) + list(lbl_conf_dir.glob("frame_*.txt"))
+    
     if old:
         for p in old:
             p.unlink()
@@ -170,17 +182,21 @@ def main():
     extra_names = [e.lower().replace("_", " ") for e in args.extra] if use_extra else []
     model_open = None
     open_map = {}
+    
     if use_extra:
         model_open = YOLOE(args.model_extra)
         # on donne à YOLOE la liste des objets à chercher (texte -> embeddings)
         model_open.set_classes(extra_names, model_open.get_text_pe(extra_names))
         open_map = {i: YOLOE_ID_START + i for i in range(len(extra_names))}  # indice local -> 100, 101, ...
 
+
     # --- classes.txt (id -> nom), utilisé par make_video.py et evaluate.py ---
     entries = [f"{i} {model_coco.names[i]}" for i in coco_ids]
     entries += [f"{YOLOE_ID_START + i} {n}" for i, n in enumerate(extra_names)]
+
     (out_dir / "classes.txt").write_text("\n".join(entries) + "\n")
     print("Classes YOLO26 : " + ", ".join(f"{i}={model_coco.names[i]}" for i in coco_ids))
+    
     if use_extra:
         print("Classes YOLOE  : " + ", ".join(f"{YOLOE_ID_START + i}={n}" for i, n in enumerate(extra_names)))
     else:
@@ -198,6 +214,7 @@ def main():
         "min_area": args.min_area,
         "imgsz": args.imgsz,
     }, indent=2, ensure_ascii=False))
+
 
     # --- Détection frame par frame ---
     n_coco = n_open = 0
