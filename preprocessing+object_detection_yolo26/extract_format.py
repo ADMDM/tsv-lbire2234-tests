@@ -3,19 +3,16 @@ PRÉ-TRAITEMENT : découpe une vidéo en frames (images). Par défaut : 1 frame 
 les images gardent le format (résolution) d'origine de la vidéo, c'est-à-dire le plus élevé disponible. 
 Une résolution plus faible peut être demandée avec --size (jamais d'agrandissement).
 
-Résultat :
+Sorties :
     images/frame_0000.jpg         les frames
     frames_info.csv               pour chaque frame : numéro dans la vidéo d'origine et instant (s)
     extraction.json               vidéo source, pas, résolutions, format d'image
 
 Utilisation :
     pip install opencv-python
-    python extract_format.py                                                        # 1er .avi du dossier video, 1 frame sur 6
-    python extract_format.py --video 03676_9_SOS_0123_20170109ok.avi --out video2   # autre vidéo (.avi)
-    python extract_format.py --step 3                                               # 1 frame sur 3
-    python extract_format.py --frames 180                                           # exactement ~180 frames réparties
-    python extract_format.py --size vga                                             # réduit à 640x480 maximum
-    python extract_format.py --size 1280x720 --ext png                              # réduit à 1280x720 max, images PNG
+    # 1er .avi du dossier video, 1 frame sur 6 : python extract_format.py                                                        
+    # autre vidéo (.avi), 1 frame sur 3, réduit à 1280x720 max, images PNG :
+    python extract_format.py --video 03676_9_SOS_0123_20170109ok.avi --out video2 --step 3 --size 1280x720 --ext png
 
 Formats nommés pour --size (taille maximale, le rapport largeur/hauteur est conservé) :
     qvga 320x240 | vga 640x480 | svga 800x600 | xga 1024x768 | hd 1280x720 |
