@@ -1,1 +1,154 @@
+"""
+MODULE - CARTE DE PROFONDEUR MÉTRIQUE CALÉE SUR LES RAILS
+============================================================
+Donne une distance réelle (mètres) pour chaque pixel de l'image, en calant un
+modèle de profondeur monoculaire (Depth-Anything-V2, qui ne connaît que des
+profondeurs RELATIVES) sur l'écartement réel des rails déjà détectés par le
+reste du pipeline.
+
+Écrit pour se brancher directement sur app.py : les 3 tableaux attendus
+(u_centre, v_centre, w_px) sont exactement ceux que renvoie déjà
+extraire_points_rail() dans app.py — aucune conversion à faire.
+
+Utilisation typique dans traiter_donnees() de app.py :
+
+    from depth import EstimateurProfondeur, calibrer_depth_par_rails
+
+    estimateur_profondeur = EstimateurProfondeur()   # UNE SEULE FOIS, hors de la boucle
+
+    ...
+    # dans la boucle, juste après avoir obtenu u_centre, v_centre, w_px :
+    carte_brute = estimateur_profondeur.carte_brute(Image.open(img_path).convert("RGB"), W, H)
+    carte_distance, calib_profondeur = calibrer_depth_par_rails(
+        carte_brute, u_centre, v_centre, w_px, ECARTEMENT_RAILS_M, focale
+    )
+    ...
+    # au moment de calculer Z_m pour un objet détecté :
+    if carte_distance is not None:
+        Z_m = float(np.median(carte_distance[ymin:ymax, xmin:xmax]))
+    else:
+        Z_m = (focale * ECARTEMENT_RAILS_M) / max(w_rail_local, 5.0)   # repli, méthode actuelle
+
+Dépendances (déjà nécessaires pour object_label.py / segmentation_scene.py) :
+    pip install torch transformers pillow numpy
+"""
+
+import numpy as np
+
+
+# =============================================================================
+# 1. CALIBRATION : PROFONDEUR RELATIVE -> DISTANCE RÉELLE, À PARTIR DES RAILS
+# =============================================================================
+#
+# Fonction pure (pas de modèle à l'intérieur) : peut être testée et comprise
+# sans rien télécharger, voir tester_depth.py.
+#
+# ENTRÉE :
+#   carte_brute  : np.ndarray (H, W) — sortie de EstimateurProfondeur.carte_brute()
+#   u_centre, v_centre, w_px : mêmes tableaux que ceux renvoyés par
+#                              extraire_points_rail() dans app.py (position et
+#                              largeur en pixels des rails, ligne par ligne)
+#   ecartement_m : ECARTEMENT_RAILS_M de app.py (écartement réel, en mètres)
+#   focale       : la même valeur que celle déjà utilisée dans app.py (ex. float(W))
+#
+# SORTIE :
+#   carte_distance : np.ndarray (H, W) — distance réelle en mètres, par pixel
+#                    (None si pas assez de points de rail pour calibrer)
+#   calib          : dict de diagnostic (coefficients a/b, distance le long de
+#                    l'axe par ligne y) — utile pour logs/debug, pas obligatoire
+def calibrer_depth_par_rails(carte_brute, u_centre, v_centre, w_px, ecartement_m, focale):
+    h, w = carte_brute.shape[:2]
+    u_centre = np.asarray(u_centre, dtype=np.float32)
+    v_centre = np.asarray(v_centre, dtype=np.float32)
+    w_px = np.asarray(w_px, dtype=np.float32)
+
+    if len(u_centre) < 4:
+        return None, None  # pas assez de points de rail pour une calibration fiable
+
+    # Rail gauche/droit reconstruits à partir du centre et de la largeur (mêmes
+    # infos que u_centre/w_px, juste réparties en 2 points pour échantillonner
+    # la carte brute à 3 endroits par ligne au lieu d'un seul : plus robuste)
+    x_gauche = u_centre - w_px / 2.0
+    x_droite = u_centre + w_px / 2.0
+
+    # Distance réelle déduite de l'écartement connu des rails (même formule
+    # que Z_m dans app.py, mais calculée pour CHAQUE ligne y du segment de rail,
+    # pas seulement à la ligne des pieds d'un objet)
+    dist_rails = (focale * ecartement_m) / np.maximum(4.0, w_px)
+    disp_rails_vraie = 1.0 / dist_rails
+
+    yi = np.clip(np.round(v_centre).astype(np.int32), 0, h - 1)
+    xGi = np.clip(np.round(x_gauche).astype(np.int32), 0, w - 1)
+    xCi = np.clip(np.round(u_centre).astype(np.int32), 0, w - 1)
+    xDi = np.clip(np.round(x_droite).astype(np.int32), 0, w - 1)
+
+    echantillons = np.median(
+        np.vstack([carte_brute[yi, xGi], carte_brute[yi, xCi], carte_brute[yi, xDi]]), axis=0
+    ).astype(np.float32)
+
+    # Régression robuste (3 passes de rejet des points aberrants), comme pour
+    # les autres calculs du pipeline qui lissent les mesures de rail (UnivariateSpline)
+    valides = np.isfinite(echantillons) & np.isfinite(disp_rails_vraie)
+    if np.sum(valides) >= 6:
+        m_fit, t_fit = echantillons[valides], disp_rails_vraie[valides]
+        a, b = np.polyfit(m_fit, t_fit, deg=1)
+        for _ in range(3):
+            residus = np.abs((a * m_fit + b) - t_fit)
+            garder = residus <= max(0.005, 1.5 * np.median(residus))
+            if np.sum(garder) < 4:
+                break
+            a, b = np.polyfit(m_fit[garder], t_fit[garder], deg=1)
+        a = float(max(a, 1e-6))
+        b = float(b)
+    else:
+        # Pas assez de points valides : calibration par défaut, peu fiable.
+        # Si ce cas revient souvent sur vos vidéos, inspectez calib["a"]/calib["b"]
+        # pour repérer les frames concernées.
+        a, b = 1e-3, 0.01
+
+    disp_calee = np.maximum(1.0 / 200.0, a * carte_brute + b).astype(np.float32)
+    carte_distance = (1.0 / disp_calee).astype(np.float32)
+
+    calib = {"a": a, "b": b, "dist_rails": dist_rails, "v_centre": v_centre}
+    return carte_distance, calib
+
+
+# =============================================================================
+# 2. MODÈLE DE PROFONDEUR MONOCULAIRE (Depth-Anything-V2)
+# =============================================================================
+#
+# À instancier UNE SEULE FOIS avant la boucle sur les frames (même logique que
+# SceneSegmenter dans segmentation_scene.py) : charger le modèle à chaque frame
+# serait beaucoup trop lent.
+class EstimateurProfondeur:
+    def __init__(self, device=None, model_name="depth-anything/Depth-Anything-V2-Small-hf"):
+        import torch
+        from transformers import AutoImageProcessor, AutoModelForDepthEstimation
+        self.torch = torch
+        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        self.processor = AutoImageProcessor.from_pretrained(model_name)
+        self.model = AutoModelForDepthEstimation.from_pretrained(model_name).to(self.device).eval()
+
+    def carte_brute(self, pil_image, largeur, hauteur):
+        """Carte de profondeur RELATIVE (sans échelle réelle), à la taille (largeur, hauteur)
+        de l'image analysée — doit être la même taille que l'image où les rails ont été détectés."""
+        with self.torch.no_grad():
+            entree = self.processor(images=pil_image, return_tensors="pt").to(self.device)
+            sortie = self.model(**entree)
+            carte = self.torch.nn.functional.interpolate(
+                sortie.predicted_depth.unsqueeze(1), size=(hauteur, largeur),
+                mode="bicubic", align_corners=False,
+            ).squeeze().cpu().numpy()
+        return carte.astype(np.float32)
+
+
+# =============================================================================
+# 3. FONCTION TOUT-EN-UN 
+# =============================================================================
+def carte_distance_metrique(pil_image, u_centre, v_centre, w_px, ecartement_m, focale, estimateur):
+    """Enchaîne modèle + calibration en un seul appel.
+    `estimateur` : instance de EstimateurProfondeur créée une seule fois, hors boucle."""
+    largeur, hauteur = pil_image.size
+    carte_brute = estimateur.carte_brute(pil_image, largeur, hauteur)
+    return calibrer_depth_par_rails(carte_brute, u_centre, v_centre, w_px, ecartement_m, focale)
 
