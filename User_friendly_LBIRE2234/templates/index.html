@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>LBIRE2234 - Video Upload</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<!-- Écran principal organisé en 2 colonnes -->
+<body id="ecran_fond">
+
+    <div class="main-layout">
+
+        <!-- Colonne de gauche: Vidéo, Nom, Pays et Standard ferroviaire -->
+        <div class="col-left">
+
+            <!-- Zone de glisser-déposer de la vidéo -->
+            <div id="drag_and_drop" title="Drag and drop or click to upload a video"></div>
+            <input type="file" id="file-input" accept="video/*" style="display: none;">
+
+            <!-- Nom de sauvegarde de la vidéo -->
+            <div class="param-card">
+                <label for="video-nom" class="field-label">Video output name:</label>
+                <input type="text" id="video-nom" class="std-input" placeholder="Select a video first or type a name...">
+            </div>
+
+            <!-- Pays d'origine et Écartement des rails -->
+            <div class="param-card">
+                <div>
+                    <label class="field-label">Country of origin:</label>
+                    <div class="custom-select" id="pays-dropdown">
+                        <div class="select-selected" id="select-trigger">
+                            <div class="select-selected-content" id="selected-display">
+                                <img src="https://flagcdn.com/w40/dz.png" class="flag-icon">
+                                <span>Algeria</span>
+                            </div>
+                            <span>▼</span>
+                        </div>
+                        <div class="select-items" id="select-list"></div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 14px;">
+                    <label for="select-standard" class="field-label">Track gauge (rail spacing):</label>
+                    <select id="select-standard" class="std-select" onchange="basculerCustomRail()"></select>
+                    
+                    <!-- Champ de saisie en mm si "Custom" est choisi -->
+                    <div id="custom-rail-box">
+                        <label for="input-custom-rail" style="font-size: 0.92em;">Custom width:</label>
+                        <input type="number" id="input-custom-rail" min="1" step="1" value="1435">
+                        <span style="font-weight: bold;">mm</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+
+        <!-- Colonne de droite: Paramètres de traitement et d'analyse -->
+        <div class="col-right">
+
+            <!-- Format/Résolution cible pour l'analyse -->
+            <div class="param-card">
+                <label for="select-resolution" class="field-label">Target video format for analysis:</label>
+                <span class="helper-text">Resolution into which the video will be converted before analysis</span>
+                <select id="select-resolution" class="std-select">
+                    <option value="1920x1080 (1080p Full HD)" selected>1920x1080 (1080p Full HD - Standard)</option>
+                    <option value="1080x1920 (1080p Vertical)">1080x1920 (1080p Full HD - Vertical)</option>
+                    <option value="3840x2160 (4K UHD)">3840x2160 (4K UHD)</option>
+                    <option value="2160x3840 (4K Vertical)">2160x3840 (4K UHD - Vertical)</option>
+                    <option value="1280x720 (720p HD)">1280x720 (720p HD)</option>
+                    <option value="720x1280 (720p Vertical)">720x1280 (720p HD - Vertical)</option>
+                </select>
+            </div>
+
+            <!-- Section Détection (Default ou Custom) -->
+            <div class="param-card" id="section_detection">
+                <div class="card-header">
+                    <span class="titre">Detection:</span>
+                    <label class="radio-option">
+                        <input type="radio" name="mode-detection" value="Default" checked onchange="basculerDetection()">
+                        Default
+                    </label>
+                    <label class="radio-option">
+                        <input type="radio" name="mode-detection" value="Custom" onchange="basculerDetection()">
+                        Custom
+                    </label>
+                </div>
+
+                <div class="sub-box" id="detection_personnalisee_box" style="align-items: flex-start;">
+                    <div class="input-mot-group">
+                        <input type="text" id="input-mot" placeholder="Add a keyword...">
+                        <button type="button" id="btn-ajouter-mot" onclick="ajouterMot()">+</button>
+                    </div>
+                    <div id="liste-mots"></div>
+                </div>
+            </div>
+
+            <!-- Section Gabarit/Loading gauge (3 options: Default, Custom dimensions et Custom CSV) -->
+            <div class="param-card" id="section_gabarit">
+                <div class="card-header">
+                    <span class="titre">Loading gauge:</span>
+                    <label class="radio-option">
+                        <input type="radio" name="mode-gabarit" value="Default" checked onchange="basculerGabarit()">
+                        Default
+                    </label>
+                    <label class="radio-option">
+                        <input type="radio" name="mode-gabarit" value="Custom dimensions" onchange="basculerGabarit()">
+                        Custom size
+                    </label>
+                    <label class="radio-option">
+                        <input type="radio" name="mode-gabarit" value="Custom profile" onchange="basculerGabarit()">
+                        Custom CSV
+                    </label>
+                </div>
+
+                <!-- Option B: Multiplicateurs de largeur ET de hauteur -->
+                <div class="sub-box" id="gabarit_dimensions_box">
+                    <div class="dim-group">
+                        <label for="input-facteur-largeur">Width ×</label>
+                        <input type="number" id="input-facteur-largeur" class="number-input" step="0.1" min="0.1" value="1.0">
+                    </div>
+                    <div class="dim-group">
+                        <label for="input-facteur-hauteur">Height ×</label>
+                        <input type="number" id="input-facteur-hauteur" class="number-input" step="0.1" min="0.1" value="1.0">
+                    </div>
+                </div>
+
+                <!-- Option C: Zone de dépôt du CSV de demi-profil -->
+                <div class="sub-box" id="gabarit_csv_box" style="flex-direction: column;">
+                    <div id="gabarit_drop_zone" title="Drag & drop or click to upload half-profile (.csv)"></div>
+                    <input type="file" id="gabarit-file-input" accept=".csv" style="display: none;">
+                </div>
+            </div>
+
+            <!-- Section Frame sampling -->
+            <div class="param-card" id="section_framerate">
+                <div class="card-header">
+                    <span class="titre">Kept frame rate:</span>
+                    <div class="percent-group">
+                        <span style="font-weight: bold;">1 /</span>
+                        <input type="number" id="input-frame-diviseur" class="number-input" min="1" step="1" value="1" placeholder="e.g. 5">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bloc doublé: Compression (60% par défaut) et Confidence threshold (95% par défaut) -->
+            <div class="double-row">
+                <div class="half-card">
+                    <label for="input-compression">Image compression:</label>
+                    <div class="percent-group">
+                        <input type="number" id="input-compression" class="number-input" min="0" max="100" value="60">
+                        <span>%</span>
+                    </div>
+                </div>
+
+                <div class="half-card">
+                    <label for="input-confiance">Confidence threshold:</label>
+                    <div class="percent-group">
+                        <input type="number" id="input-confiance" class="number-input" min="0" max="100" value="95">
+                        <span>%</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 2 boutons en bas: Ajouter à la liste / Lancer l'analyse -->
+    <div class="footer-actions">
+        <div class="buttons-row">
+            <button type="button" id="btn_ajouter_liste" class="action-btn" onclick="envoyerVideo()">Add video to list</button>
+            <button type="button" id="btn_lancer_analyse" class="action-btn" onclick="lancerAnalyse()">Start analysis (0)</button>
+        </div>
+
+        <div id="info"></div>
+
+        <!-- Récapitulatif visuel des vidéos ajoutées dans la liste -->
+        <div id="queue-box">
+            <strong>Videos saved in queue:</strong>
+            <ul id="queue-list"></ul>
+        </div>
+    </div>
+
+    <script>
+        // Dictionnaire Python injecté par Flask contenant {code_iso3: [standards...]}
+        const standardsParIso3 = {{ standards_json | safe }};
+    </script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

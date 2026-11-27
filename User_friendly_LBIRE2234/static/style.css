@@ -1,0 +1,376 @@
+/* ECRAN_FOND */
+body#ecran_fond {
+    background-color: #e6f2ff; /* Couleur du fond d'écran (bleu très clair) */
+    font-family: 'Segoe UI', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 100vh;
+    margin: 0;
+    padding: 30px 20px;
+    box-sizing: border-box;
+    color: #1e3a5f;}
+
+/* 2 colonnes (Partie gauche: Fichier + Pays/Rails / Partie de droite: Paramètres d'analyse) */
+.main-layout {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 24px;
+    width: 100%;
+    max-width: 960px;}
+
+.col-left, .col-right {
+    width: 450px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;}
+
+/* zone drag and drop (dans la colonne de gauche) */
+#drag_and_drop {
+    width: 100%;
+    height: 190px;
+    border: 3px dashed #4da6ff;
+    border-radius: 12px;
+    background-color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: 0.2s;
+    padding: 20px;
+    box-sizing: border-box;
+    text-align: center;}
+#drag_and_drop:hover, #drag_and_drop.dragover {
+    background-color: #cce6ff;}
+
+/* Style de l'icône SVG de fichier vidéo affichée au démarrage */
+.file-icon {
+    width: 64px;
+    height: 64px;
+    color: #4da6ff;
+    transition: transform 0.2s ease, color 0.2s ease;}
+#drag_and_drop:hover .file-icon, #drag_and_drop.dragover .file-icon {
+    color: #0066cc;
+    transform: scale(1.08);}
+
+/* Style du nom de fichier affiché dans la zone de dépôt */
+.nom-fichier-affiche {
+    font-size: 1.15em;
+    font-weight: bold;
+    color: #0066cc;
+    word-break: break-all;}
+
+/* Style de tous les encadrés blancs */
+.param-card {
+    width: 100%;
+    background: white;
+    padding: 15px 20px;
+    border-radius: 12px;
+    box-sizing: border-box;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);}
+
+.card-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;}
+
+.card-header span.titre, .field-label {
+    font-weight: bold;
+    font-size: 0.96em;}
+
+.helper-text {
+    display: block;
+    font-size: 0.82em;
+    color: #527a9e;
+    margin-top: 2px;}
+
+.radio-option {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font-size: 0.95em;}
+
+/* Champs texte et menus déroulants standards */
+input[type="text"].std-input, select.std-select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid #b3d9ff;
+    border-radius: 6px;
+    font-size: 0.95em;
+    box-sizing: border-box;
+    margin-top: 6px;
+    background-color: white;
+    color: #1e3a5f;}
+
+/* Sous-sections dépliables (Détection custom et Gabarit) */
+.sub-box {
+    display: none;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #e6f2ff;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;}
+
+/* détection custom */
+.input-mot-group {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;}
+
+#input-mot {
+    width: 150px;
+    padding: 7px 10px;
+    border: 1px solid #b3d9ff;
+    border-radius: 6px;
+    font-size: 0.95em;}
+
+#btn-ajouter-mot {
+    padding: 7px 12px;
+    background-color: #0066cc;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;}
+
+#liste-mots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    min-height: 32px;}
+
+.mot-tag {
+    background-color: #e6f2ff;
+    border: 1px solid #99ccff;
+    color: #004d99;
+    padding: 4px 10px;
+    border-radius: 15px;
+    font-size: 0.9em;
+    display: flex;
+    align-items: center;
+    gap: 6px;}
+
+.mot-tag .supprimer-mot {
+    cursor: pointer;
+    font-weight: bold;
+    color: #0066cc;}
+
+.mot-tag .supprimer-mot:hover {
+    color: #cc0000;}
+
+/* Gabarit */
+.number-input {
+    width: 78px;
+    padding: 6px 8px;
+    border: 1px solid #b3d9ff;
+    border-radius: 6px;
+    font-size: 0.95em;}
+
+.dim-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.92em;}
+
+#gabarit_drop_zone {
+    width: 100%;
+    min-height: 76px;
+    padding: 12px;
+    border: 2px dashed #4da6ff;
+    border-radius: 8px;
+    background-color: #f7fbff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.92em;
+    color: #0066cc;
+    box-sizing: border-box;
+    transition: 0.2s;}
+
+#gabarit_drop_zone:hover, #gabarit_drop_zone.dragover {
+    background-color: #cce6ff;}
+
+.csv-icon {
+    width: 48px;
+    height: 48px;
+    color: #4da6ff;
+    transition: transform 0.2s ease, color 0.2s ease;}
+
+#gabarit_drop_zone:hover .csv-icon, #gabarit_drop_zone.dragover .csv-icon {
+    color: #0066cc;
+    transform: scale(1.08);}
+
+/* Compression et degré de confiance */
+.double-row {
+    width: 100%;
+    display: flex;
+    gap: 14px;}
+
+.half-card {
+    flex: 1;
+    background: white;
+    padding: 14px 16px;
+    border-radius: 12px;
+    box-sizing: border-box;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;}
+
+.half-card label {
+    font-weight: bold;
+    font-size: 0.95em;}
+
+.percent-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;}
+
+/* Champ personnalisé d'écartement des rails en mm (caché par défaut) */
+#custom-rail-box {
+    display: none;
+    margin-top: 10px;
+    align-items: center;
+    gap: 8px;}
+
+#input-custom-rail {
+    width: 110px;
+    padding: 7px 10px;
+    border: 1px solid #b3d9ff;
+    border-radius: 6px;
+    font-size: 0.95em;}
+
+/* Menu dérelouant avec les drapeux africains */
+.custom-select {
+    position: relative;
+    width: 100%;
+    margin-top: 6px;
+    user-select: none;}
+
+.select-selected {
+    padding: 9px 10px;
+    border: 1px solid #b3d9ff;
+    border-radius: 6px;
+    background-color: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;}
+
+.select-selected-content {
+    display: flex;
+    align-items: center;
+    gap: 10px;}
+
+.select-items {
+    display: none;
+    position: absolute;
+    top: 105%; left: 0; right: 0;
+    background-color: #fff;
+    border: 1px solid #b3d9ff;
+    border-radius: 6px;
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 99;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);}
+
+.select-group-label {
+    padding: 8px 10px;
+    font-weight: bold;
+    font-size: 0.85em;
+    background-color: #f0f7ff;
+    color: #0066cc;
+    text-transform: uppercase;}
+
+.select-option {
+    padding: 8px 12px 8px 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;}
+
+.select-option:hover {
+    background-color: #e6f2ff;}
+
+.flag-icon {
+    width: 22px;
+    height: 15px;
+    object-fit: cover;
+    border-radius: 2px;
+    box-shadow: 0 0 2px rgba(0,0,0,0.2);}
+
+/* les 2 boutons et la liste des vidéos enregistrées */
+.footer-actions {
+    margin-top: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 924px;}
+
+.buttons-row {
+    display: flex;
+    gap: 18px;
+    justify-content: center;
+    flex-wrap: wrap;}
+
+.action-btn {
+    padding: 13px 32px;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1.05em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;}
+
+.action-btn:active { transform: scale(0.98); }
+
+/* Bouton 1: Soumettre la vidéo à la liste */
+#btn_ajouter_liste {
+    background-color: #0066cc;
+    box-shadow: 0 3px 10px rgba(0, 102, 204, 0.25);}
+
+#btn_ajouter_liste:hover { background-color: #0052a3; }
+
+/* Bouton 2: Lancer l'analyse sur toutes les vidéos enregistrées */
+#btn_lancer_analyse {
+    background-color: #198754;
+    box-shadow: 0 3px 10px rgba(25, 135, 84, 0.25);}
+
+#btn_lancer_analyse:hover {background-color: #146c43; }
+
+#info {
+    margin-top: 12px;
+    color: #0066cc;
+    font-weight: bold;
+    min-height: 22px;
+    text-align: center;}
+
+/*  liste des des vidéos en attente */
+#queue-box {
+    display: none;
+    margin-top: 12px;
+    background: white;
+    padding: 12px 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    width: 100%;
+    max-width: 600px;
+    box-sizing: border-box;
+    font-size: 0.92em;}
+
+#queue-list {
+    margin: 6px 0 0 0;
+    padding-left: 20px;
+    color: #1e3a5f;}
