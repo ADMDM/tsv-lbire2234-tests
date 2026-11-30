@@ -24,6 +24,9 @@ par les tests de ces deux modules. Rien n'est transféré automatiquement vers M
 
 Les tests CI sont synthétiques et sans poids. Une vraie évaluation des détections
 requiert des images de référence et un protocole indépendant.
+Le 30 novembre 2026, les 11 tests locaux et l'essai technique avec les poids
+réussissent ; le démarrage sur GitHub Actions est bloqué avant exécution.
+Voir [l'état des vérifications](TESTER.md#2-installer-lenvironnement-dintégration).
 
 ---
 

@@ -47,8 +47,15 @@ python -m pip install -r requirements-tests.txt
 python -m unittest discover -s tests_integration -v
 ```
 
-Le workflow GitHub Actions `Contrats rails et gabarit CSV` exécute les mêmes tests.
-Un résultat vert vérifie les contrats logiciels, pas la précision des détections.
+Le workflow GitHub Actions `Contrats rails et gabarit CSV` est configuré pour
+exécuter les mêmes tests. Un résultat vert vérifie les contrats logiciels,
+pas la précision des détections.
+
+État vérifié le 30 novembre 2026 : **11 tests réussis localement** ; les deux
+commandes ci-dessous ont aussi fonctionné avec les vrais poids sur la vidéo
+synthétique de six images. Sur GitHub, le démarrage est actuellement refusé
+avant l'exécution des tests : aucune validation à distance n'est donc annoncée.
+Les commandes locales restent utilisables indépendamment de GitHub Actions.
 
 ## 3. Récupérer les poids
 
@@ -156,5 +163,7 @@ conservés. Base : commit `8062d4b76eabaf8099dcd518469d6019c98fdf03`, repéré p
 L'interface Flask du groupe n'appelle pas automatiquement toute cette chaîne :
 ce dépôt permet de tester les modules et leurs interfaces avant ce raccordement.
 
-Les tests historiques sont conservés, déclenchables manuellement. Les tests CSV
-rapides s'exécutent automatiquement. Ce réglage concerne uniquement ce dépôt de test.
+Les tests historiques sont conservés, configurés pour un déclenchement manuel.
+Les tests CSV rapides sont configurés pour un déclenchement automatique, sous
+réserve de la disponibilité de GitHub Actions indiquée ci-dessus. Ce réglage
+concerne uniquement ce dépôt de test.
