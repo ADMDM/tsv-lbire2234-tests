@@ -1,0 +1,3 @@
+# Tests de géométrie et de contrat CSV sans poids ni réseau neuronal.
+numpy>=1.26,<3
+opencv-python-headless>=4.10,<6

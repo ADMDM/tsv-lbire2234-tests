@@ -1,0 +1,17 @@
+{
+  "rails_ego_tsv.pt": {
+    "sha256": "ae33ea22f1e8eead7e28349304d81a481b3bac3409110ef9dafc60a20b651abd",
+    "size_bytes": 107035910,
+    "role": "DeepLabV3+ ResNet50, background/couloir"
+  },
+  "yolo26s-seg.pt": {
+    "sha256": "3da1d83e31caec96f9300eb4064f4f62882c133c7c264d63dfe61a7c197837a4",
+    "size_bytes": 23467933,
+    "role": "Segmentation publique des objets"
+  },
+  "dechets.pt": {
+    "sha256": "85986c011c6298d0f000b12c89d9d43375269242037734261faa4170285884ba",
+    "size_bytes": 6576669,
+    "role": "Segmentation des dechets, classe dechet"
+  }
+}

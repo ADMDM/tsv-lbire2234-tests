@@ -1,3 +1,34 @@
+# TSV LBIRE2234 — dépôt privé de test
+
+Copie complète de `MarieColignon/Data_science_project_LBIRE2234`, avec la contribution
+rails DeepLab et gabarit 2D d'Adam regroupée en **deux modules importables**.
+Ce dépôt sert aux essais du groupe avant de proposer une modification au dépôt source.
+
+**Commencer par [TESTER.md](TESTER.md)** : installation, poids, essai rapide et retour de test.
+
+- [Guide des interfaces et des CSV](INTEGRATION_RAILS.md)
+- [Poids à télécharger](https://github.com/ADMDM/tsv-lbire2234-tests/releases/tag/tests-csv-v1)
+- [Tests automatiques](https://github.com/ADMDM/tsv-lbire2234-tests/actions)
+- [Faire un retour](https://github.com/ADMDM/tsv-lbire2234-tests/issues/new/choose)
+
+| Module | Résultat |
+|---|---|
+| `detection_rails.py` | `rails.csv` : limites gauche/droite, axe, validité et identifiants communs |
+| `gabarit_2d.py` | `gabarit_2d.csv` : masques d'objets, recouvrement 2D, contours et cas indéterminés |
+
+La copie source et son historique sont conservés depuis le commit
+[`8062d4b`](https://github.com/MarieColignon/Data_science_project_LBIRE2234/commit/8062d4b76eabaf8099dcd518469d6019c98fdf03).
+Le tag local et distant `source-groupe-20261130` identifie cette base. Les autres
+contributions restent disponibles ; leur exécution complète n'est pas certifiée
+par les tests de ces deux modules. Rien n'est transféré automatiquement vers Marie.
+
+Les tests CI sont synthétiques et sans poids. Une vraie évaluation des détections
+requiert des images de référence et un protocole indépendant.
+
+---
+
+## Documentation héritée du projet source
+
 # Projet TSV — LBIRE2234
 
 Code partagé du projet de détection ferroviaire et de gabarit.

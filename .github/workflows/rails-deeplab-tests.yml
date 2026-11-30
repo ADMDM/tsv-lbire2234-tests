@@ -1,13 +1,5 @@
-name: Tests rails et gabarit 2D
+name: Tests historiques rails et gabarit (manuel)
 on:
-  push:
-    paths:
-      - 'detection_rails_et_gabarit_2d/**'
-      - '.github/workflows/rails-deeplab-tests.yml'
-  pull_request:
-    paths:
-      - 'detection_rails_et_gabarit_2d/**'
-      - '.github/workflows/rails-deeplab-tests.yml'
   workflow_dispatch:
 permissions:
   contents: read
